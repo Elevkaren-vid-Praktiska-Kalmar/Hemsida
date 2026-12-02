@@ -4,7 +4,22 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-12-02",
   "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
   "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MONGODB_CONNECTION",
+        "class_name": "MongoDBConnection"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_classes": ["MongoDBConnection"]
+    }
+  ],
   "routes": [
     {
       "pattern": "praktiskaelevkaren.se/api/*",
