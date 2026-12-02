@@ -34,9 +34,9 @@ application database. Use the narrowest Atlas Network Access rule supported by t
 outbound networking available to your Cloudflare account. Do not expose the database
 with a broad access rule longer than necessary.
 
-## Deploy
+## Deploy a test version first
 
-From the repository root, with Node.js 20.19 or newer and npm installed:
+Use Node.js 20.19 or newer. From the repository root:
 
 ```sh
 npm install
@@ -48,22 +48,33 @@ npx wrangler deploy --config wrangler.jsonc
 ```
 
 Add the three non-secret variables in the Cloudflare Worker settings before testing
-the API. Wrangler will apply the Durable Object migration declared in
-`wrangler.jsonc` during deployment.
+the API. The default `wrangler.jsonc` deliberately has **no production domain routes**:
+it deploys only to the Worker `workers.dev` address shown by Wrangler.
 
-The routes in `wrangler.jsonc` attach the Worker to `/api/*` on both the apex domain
-and `www`. Cloudflare Pages continues to serve the static website on other paths.
+Test the API at that address:
 
-## Verify before switching traffic
+- `/api/health`
+- Login/logout
+- Public news and board endpoints
+- Admin CRUD and image uploads
 
-1. Deploy first without attaching the production routes, or use a separate staging hostname.
-2. Check `/api/health`.
-3. Test login/logout and the admin panel.
-4. Test news, board, settings, contact form, and image uploads.
-5. Check browser cookies on both the apex domain and `www`.
+The Worker uses a single named Durable Object for this API, which is intended for the
+website's expected low traffic. Keep the existing Pages/Netlify site in place during testing.
 
-Do not merge this branch or attach the production routes until the Worker has passed
-the staging checks. The existing Pages/Netlify site should remain available during testing.
+## Attach the production domain only after staging passes
+
+When the tests succeed, deploy the same Worker with the production route configuration:
+
+```sh
+npx wrangler deploy --config wrangler.production.jsonc
+```
+
+That configuration attaches the Worker to `/api/*` on both
+`praktiskaelevkaren.se` and `www.praktiskaelevkaren.se`. Cloudflare Pages continues
+to serve the static website on other paths.
+
+Do not run the production command until Atlas connectivity, login, admin CRUD, and
+image uploads have been tested successfully.
 
 ## Implementation notes
 
