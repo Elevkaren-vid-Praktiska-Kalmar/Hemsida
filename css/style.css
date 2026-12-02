@@ -533,3 +533,67 @@ a,button,summary{-webkit-tap-highlight-color:transparent}
 .ticker:active .ticker-track{animation-play-state:paused}
 
 @media(prefers-reduced-motion:reduce){.brand,.nav-actions,.nav-links>a{animation:none}.btn.tap::after{animation:none}}
+
+ 
+/* ---------- Animerade Early Access-remsor på publika sidor ---------- */
+body::before,
+body::after{
+  content:"BUGGAR KAN FÖREKOMMA  ·  UNDER UNDERHÅLL  ·  BUGGAR KAN FÖREKOMMA  ·  ";
+  position:fixed;
+  z-index:999;
+  top:0;
+  bottom:0;
+  width:30px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  overflow:hidden;
+  padding:18px 0;
+  background:repeating-linear-gradient(
+    135deg,
+    #ffd21a 0 9px,
+    #171717 9px 18px
+  );
+  background-size:38px 38px;
+  color:#fff;
+  font:800 10px/1.35 var(--sans);
+  letter-spacing:.13em;
+  text-align:center;
+  text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8);
+  writing-mode:vertical-rl;
+  text-orientation:mixed;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  pointer-events:none;
+  user-select:none;
+  box-shadow:0 0 18px rgba(0,0,0,.24),inset 0 0 0 1px rgba(255,255,255,.28);
+  animation:alpha-stripe-flow 1.8s linear infinite,alpha-stripe-glow 3.2s ease-in-out infinite;
+}
+body::before{
+  left:0;
+  transform:rotate(180deg);
+}
+body::after{
+  right:0;
+  transform:rotate(180deg);
+  animation-delay:-.9s, -1.6s;
+}
+@keyframes alpha-stripe-flow{
+  to{background-position:38px 38px}
+}
+@keyframes alpha-stripe-glow{
+  0%,100%{filter:brightness(.96)}
+  50%{filter:brightness(1.16)}
+}
+@media(max-width:620px){
+  body::before,body::after{
+    width:19px;
+    padding:10px 0;
+    font-size:7px;
+    letter-spacing:.08em;
+    background-size:30px 30px;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  body::before,body::after{animation:none}
+}
