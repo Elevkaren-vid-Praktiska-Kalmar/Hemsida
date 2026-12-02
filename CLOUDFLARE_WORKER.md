@@ -6,25 +6,47 @@ The static website stays on Cloudflare Pages. This Worker handles the existing s
 The Worker forwards API requests to one Durable Object. The Express application and Mongoose
 connection run there, allowing the MongoDB connection to be reused between requests.
 
-## Configure Worker variables and secrets
+## Deploy a test version first
 
-These values must be added to the **Worker** named `praktiska-elevkaren-api`.
-Variables entered in the Cloudflare Pages project are separate and do not automatically
-transfer to this Worker.
+Use Node.js 20.19 or newer. From the repository root:
 
-Set these as Worker secrets:
+```sh
+npm install
+npx wrangler login
+npm run deploy:worker
+```
+
+The default `wrangler.jsonc` deliberately has **no production domain routes**. This first
+deployment creates the Worker on its `workers.dev` address, without changing the live website.
+
+## Add the Worker variables and secrets
+
+After the first deployment, open the Cloudflare dashboard:
+
+1. Go to **Workers & Pages**.
+2. Open the Worker named `praktiska-elevkaren-api`.
+3. Open **Settings → Variables and Secrets**.
+4. Add the secrets and variables listed below.
+5. Save and deploy the updated Worker version.
+
+Worker secrets:
 
 - `MONGODB_URI`
 - `JWT_SECRET`
 - `ADMIN_PASSWORD`
 
-Set these as non-secret Worker variables:
+Non-secret Worker variables:
 
 - `ADMIN_EMAIL`
 - `ADMIN_NAME`
 - `COOKIE_SECURE` = `true`
 
-Do not commit secret values to Git or send them in chat.
+Variables entered in the Cloudflare Pages project are separate and do not automatically
+transfer to this Worker. Do not commit secret values to Git or send them in chat.
+
+You can also add secrets with `npx wrangler secret put NAME` after the Worker has been
+created. Wrangler deploys a new Worker version immediately when a secret is added or
+changed. Add the non-secret variables in the dashboard and deploy them there.
 
 ## MongoDB Atlas
 
@@ -34,24 +56,9 @@ application database. Use the narrowest Atlas Network Access rule supported by t
 outbound networking available to your Cloudflare account. Do not expose the database
 with a broad access rule longer than necessary.
 
-## Deploy a test version first
+## Test the staging Worker
 
-Use Node.js 20.19 or newer. From the repository root:
-
-```sh
-npm install
-npx wrangler login
-npx wrangler secret put MONGODB_URI
-npx wrangler secret put JWT_SECRET
-npx wrangler secret put ADMIN_PASSWORD
-npx wrangler deploy --config wrangler.jsonc
-```
-
-Add the three non-secret variables in the Cloudflare Worker settings before testing
-the API. The default `wrangler.jsonc` deliberately has **no production domain routes**:
-it deploys only to the Worker `workers.dev` address shown by Wrangler.
-
-Test the API at that address:
+Use the `workers.dev` address displayed by Wrangler or in the Worker overview. Test:
 
 - `/api/health`
 - Login/logout
@@ -66,7 +73,7 @@ website's expected low traffic. Keep the existing Pages/Netlify site in place du
 When the tests succeed, deploy the same Worker with the production route configuration:
 
 ```sh
-npx wrangler deploy --config wrangler.production.jsonc
+npm run deploy:worker:production
 ```
 
 That configuration attaches the Worker to `/api/*` on both
