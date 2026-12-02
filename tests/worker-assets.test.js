@@ -64,6 +64,12 @@ test('Worker dispatches API requests to the Durable Object and other paths to as
   assert.match(source, /env\.ASSETS\.fetch\(request\)/);
 });
 
+test('Worker app only reads Node __dirname inside the local website branch', () => {
+  const appSource = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(appSource, /if \\(withSite\\) \\{\\s*\\/\\/[^\\n]*\\n\\s*const ROOT = __dirname;/);
+  assert.doesNotMatch(appSource, /^\\s*const ROOT = __dirname;/m);
+});
+
 test('iconv-lite is pinned to a Workers-compatible stream-adapter version', () => {
   assert.equal(packageJson.overrides?.['iconv-lite'], '0.7.3');
 });
