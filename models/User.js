@@ -19,7 +19,7 @@ const schema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['superadmin', 'custom'], default: 'custom' },
-    permissions: { type: permissionFields, default: () => ({}) },
+    permissions: permissionFields,
   },
   { timestamps: true }
 );
