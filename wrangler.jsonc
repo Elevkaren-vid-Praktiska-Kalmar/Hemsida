@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "praktiska-elevkaren-api",
-  "main": "worker.js",
+  "main": "worker.mjs",
   "compatibility_date": "2026-12-02",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
