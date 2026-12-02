@@ -40,6 +40,8 @@ jobs:
           test -f dist/admin/admin.js
           test ! -f dist/server.js
           test ! -f dist/package.json
+          test ! -e netlify.toml
+          test ! -e netlify/functions/api.js
 
       - name: Check application JavaScript syntax
         run: |
@@ -48,6 +50,8 @@ jobs:
           node --check routes/auth.js
           node --check middleware/auth.js
           node --check config/seed.js
+          node --check scripts/reset-admin.js
+          node --check utils/permissions.js
           node --check admin/admin.js
           node --check scripts/build-pages.js
 
