@@ -14,9 +14,10 @@ Configure the Pages project with:
 - Build output directory: `dist`
 - Root directory: `/`
 
-The build copies only the public HTML, CSS, JavaScript, images and admin interface into
-`dist/`. Server files, package metadata and environment values are not copied to the
-published site.
+The build copies only the public HTML, CSS, JavaScript, images, admin interface and the
+Cloudflare Pages `_headers` / `_redirects` rules into `dist/`. The redirect keeps
+`/nyheter/<slug>` article links working. Server files, package metadata and environment
+values are not copied to the published site.
 
 ## Deploy a test version first
 
