@@ -6,6 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
   "workers_dev": true,
+  "vars": {
+    "ADMIN_EMAIL": "kontakt@praktiskaelevkaren.se",
+    "ADMIN_NAME": "Administratör",
+    "COOKIE_SECURE": "true"
+  },
   "assets": {
     "directory": "./dist/",
     "binding": "ASSETS",
