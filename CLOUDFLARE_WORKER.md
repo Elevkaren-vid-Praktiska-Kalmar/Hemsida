@@ -44,6 +44,12 @@ Non-secret Worker variables:
 Variables entered in the Cloudflare Pages project are separate and do not automatically
 transfer to this Worker. Do not commit secret values to Git or send them in chat.
 
+When the Worker first connects to the database, the account matching `ADMIN_EMAIL` is promoted
+to the main administrator. If that email is not present, the oldest existing account is used.
+Older accounts keep their existing access during the migration; you can then reduce each
+account's permissions under **Användare & behörigheter**. New accounts start without access
+until the administrator selects permissions.
+
 You can also add secrets with `npx wrangler secret put NAME` after the Worker has been
 created. Wrangler deploys a new Worker version immediately when a secret is added or
 changed. Add the non-secret variables in the dashboard and deploy them there.
@@ -64,9 +70,11 @@ Use the `workers.dev` address displayed by Wrangler or in the Worker overview. T
 - Login/logout
 - Public news and board endpoints
 - Admin CRUD and image uploads
+- Create a user and verify that only the selected sections are visible and accessible
+- Verify that a user without a permission receives a forbidden response when calling that API section
 
 The Worker uses a single named Durable Object for this API, which is intended for the
-website's expected low traffic. Keep the existing Pages/Netlify site in place during testing.
+website's expected low traffic. Keep the existing Cloudflare Pages site in place during testing.
 
 ## Attach the production domain only after staging passes
 
