@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const isApiRequest = require('../utils/is-api-request');
+const packageJson = require('../package.json');
 
 const root = path.join(__dirname, '..');
 const readConfig = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -63,6 +64,9 @@ test('Worker dispatches API requests to the Durable Object and other paths to as
   assert.match(source, /env\.ASSETS\.fetch\(request\)/);
 });
 
+test('iconv-lite is pinned to a Workers-compatible stream-adapter version', () => {
+  assert.equal(packageJson.overrides?.['iconv-lite'], '0.7.3');
+});
 
 test('both Worker configs include the non-secret application variables', () => {
   const expected = {
