@@ -1,0 +1,57 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const isApiRequest = require('../utils/is-api-request');
+
+const root = path.join(__dirname, '..');
+const readConfig = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+const preview = readConfig('wrangler.jsonc');
+const production = readConfig('wrangler.production.jsonc');
+
+test('only the API namespace is routed to the Durable Object', () => {
+  assert.equal(isApiRequest('/api'), true);
+  assert.equal(isApiRequest('/api/health'), true);
+  assert.equal(isApiRequest('/api/posts/one'), true);
+  assert.equal(isApiRequest('/apiary'), false);
+  assert.equal(isApiRequest('/news'), false);
+  assert.equal(isApiRequest('/'), false);
+});
+
+test('preview Worker is named hemsida and serves the built static assets', () => {
+  assert.equal(preview.name, 'hemsida');
+  assert.equal(preview.main, 'worker.mjs');
+  assert.equal(preview.assets.directory, './dist/');
+  assert.equal(preview.assets.binding, 'ASSETS');
+  assert.deepEqual(preview.assets.run_worker_first, ['/api', '/api/*']);
+  assert.equal(preview.assets.not_found_handling, '404-page');
+  assert.equal(preview.workers_dev, true);
+  assert.equal(preview.routes, undefined);
+});
+
+test('the Durable Object class is bound and migrated in both environments', () => {
+  for (const config of [preview, production]) {
+    assert.deepEqual(config.durable_objects.bindings, [
+      { name: 'MONGODB_CONNECTION', class_name: 'MongoDBConnection' },
+    ]);
+    assert.deepEqual(config.migrations, [
+      { tag: 'v1', new_classes: ['MongoDBConnection'] },
+    ]);
+    assert.equal(config.name, 'hemsida');
+    assert.equal(config.assets.binding, 'ASSETS');
+  }
+});
+
+test('production Custom Domains cover apex and www for the full site', () => {
+  assert.deepEqual(production.routes, [
+    { pattern: 'praktiskaelevkaren.se', custom_domain: true },
+    { pattern: 'www.praktiskaelevkaren.se', custom_domain: true },
+  ]);
+});
+
+test('Worker dispatches API requests to the Durable Object and other paths to assets', () => {
+  const source = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
+  assert.match(source, /isApiRequest\(pathname\)/);
+  assert.match(source, /env\.MONGODB_CONNECTION\.get\(id\)/);
+  assert.match(source, /env\.ASSETS\.fetch\(request\)/);
+});
