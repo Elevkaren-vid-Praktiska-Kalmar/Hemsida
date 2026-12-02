@@ -55,3 +55,31 @@ test('Worker dispatches API requests to the Durable Object and other paths to as
   assert.match(source, /env\.MONGODB_CONNECTION\.get\(id\)/);
   assert.match(source, /env\.ASSETS\.fetch\(request\)/);
 });
+
+
+test('both Worker configs include the non-secret application variables', () => {
+  const expected = {
+    ADMIN_EMAIL: 'kontakt@praktiskaelevkaren.se',
+    ADMIN_NAME: 'Administratör',
+    COOKIE_SECURE: 'true',
+  };
+  assert.deepEqual(preview.vars, expected);
+  assert.deepEqual(production.vars, expected);
+});
+
+test('staging deployment uploads runtime secrets from GitHub Actions', () => {
+  const workflow = fs.readFileSync(
+    path.join(root, '.github/workflows/deploy-worker-staging.yml'),
+    'utf8'
+  );
+  for (const name of [
+    'CLOUDFLARE_API_TOKEN',
+    'CLOUDFLARE_ACCOUNT_ID',
+    'MONGODB_URI',
+    'JWT_SECRET',
+    'ADMIN_PASSWORD',
+  ]) {
+    assert.match(workflow, new RegExp(name));
+  }
+  assert.match(workflow, /--secrets-file/);
+});
