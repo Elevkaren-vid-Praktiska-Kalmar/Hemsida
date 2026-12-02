@@ -28,7 +28,7 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_classes": ["MongoDBConnection"]
+      "new_sqlite_classes": ["MongoDBConnection"]
     }
   ],
   "routes": [
