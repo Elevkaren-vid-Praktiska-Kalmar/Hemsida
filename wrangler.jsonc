@@ -19,15 +19,5 @@
       "tag": "v1",
       "new_classes": ["MongoDBConnection"]
     }
-  ],
-  "routes": [
-    {
-      "pattern": "praktiskaelevkaren.se/api/*",
-      "zone_name": "praktiskaelevkaren.se"
-    },
-    {
-      "pattern": "www.praktiskaelevkaren.se/api/*",
-      "zone_name": "praktiskaelevkaren.se"
-    }
   ]
 }
