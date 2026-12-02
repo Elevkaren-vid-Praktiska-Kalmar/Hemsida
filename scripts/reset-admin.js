@@ -14,7 +14,19 @@ const User = require('../models/User');
   }
   await mongoose.connect(process.env.MONGODB_URI);
   const passwordHash = await bcrypt.hash(password, 12);
-  await User.findOneAndUpdate({ email }, { email, passwordHash, $setOnInsert: { name: process.env.ADMIN_NAME || 'Administratör' } }, { upsert: true });
+  await User.findOneAndUpdate(
+    { email },
+    {
+      $set: {
+        email,
+        passwordHash,
+        role: 'superadmin',
+        permissions: Object.fromEntries(User.PERMISSION_KEYS.map((key) => [key, true])),
+      },
+      $setOnInsert: { name: process.env.ADMIN_NAME || 'Administratör' },
+    },
+    { upsert: true, new: true }
+  );
   console.log(`✔ Inloggning för ${email} är nu återställd.`);
   await mongoose.disconnect();
 })().catch((e) => {

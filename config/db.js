@@ -7,7 +7,11 @@ module.exports = function connectDB() {
   if (!connecting) {
     mongoose.set('strictQuery', true);
     connecting = mongoose
-      .connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000, maxPoolSize: 5 })
+      .connect(process.env.MONGODB_URI, {
+        serverSelectionTimeoutMS: 10000,
+        minPoolSize: 0,
+        maxPoolSize: 1,
+      })
       .then(() => console.log('✔ Ansluten till MongoDB Atlas'))
       .catch((e) => {
         connecting = null;

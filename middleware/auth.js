@@ -6,26 +6,60 @@ async function getUser(req) {
   if (!token) return null;
   try {
     const { id } = jwt.verify(token, process.env.JWT_SECRET);
-    // Slås upp i databasen varje gång – borttagna användare förlorar åtkomst direkt
+    // Slås upp i databasen varje gång – borttagna användare förlorar åtkomst direkt.
     return await User.findById(id).select('-passwordHash');
   } catch {
     return null;
   }
 }
 
-exports.getUser = getUser;
+function hasPermission(user, permission) {
+  if (!user) return false;
+  if (user.role === 'superadmin') return true;
+  return user.permissions?.[permission] === true;
+}
 
-exports.requireAuth = async (req, res, next) => {
-  const user = await getUser(req);
-  if (!user) return res.status(401).json({ error: 'Du är inte inloggad.' });
-  req.user = user;
-  next();
+function requirePermission(permission) {
+  return (req, res, next) => {
+    if (!hasPermission(req.user, permission)) {
+      return res.status(403).json({ error: 'Du saknar behörighet till den här delen av adminpanelen.' });
+    }
+    next();
+  };
+}
+
+function requireAnyPermission(...permissions) {
+  return (req, res, next) => {
+    if (!permissions.some((permission) => hasPermission(req.user, permission))) {
+      return res.status(403).json({ error: 'Du saknar behörighet att ladda upp bilder.' });
+    }
+    next();
+  };
+}
+
+exports.getUser = getUser;
+exports.hasPermission = hasPermission;
+exports.requirePermission = requirePermission;
+exports.requireAnyPermission = requireAnyPermission;
+
+exports.requireAuth = (req, res, next) => {
+  getUser(req)
+    .then((user) => {
+      if (!user) return res.status(401).json({ error: 'Du är inte inloggad.' });
+      req.user = user;
+      next();
+    })
+    .catch(next);
 };
 
-// För själva adminsidorna: skicka till inloggning om man inte är inloggad
-exports.authPage = async (req, res, next) => {
-  const user = await getUser(req);
-  if (!user) return res.redirect('/login.html');
-  res.set('Cache-Control', 'no-store');
-  next();
+// Själva adminsidan innehåller bara gränssnittet; alla data och åtgärder skyddas av API:ts rättighetskontroller.
+exports.authPage = (req, res, next) => {
+  getUser(req)
+    .then((user) => {
+      if (!user) return res.redirect('/login.html');
+      req.user = user;
+      res.set('Cache-Control', 'no-store');
+      next();
+    })
+    .catch(next);
 };

@@ -1,0 +1,59 @@
+name: Cloudflare Worker validation
+
+on:
+  push:
+    branches:
+      - cloudflare-migration
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  worker-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check Worker syntax and Wrangler configs
+        run: |
+          node --check worker.mjs
+          node -e "for (const file of ['wrangler.jsonc', 'wrangler.production.jsonc']) JSON.parse(require('node:fs').readFileSync(file, 'utf8'))"
+
+      - name: Run admin permission tests
+        run: npm test
+
+      - name: Build and verify the static Pages output
+        run: |
+          npm run build
+          test -f dist/index.html
+          test -f dist/_headers
+          test -f dist/_redirects
+          test -f dist/admin/admin.js
+          test ! -f dist/server.js
+          test ! -f dist/package.json
+          test ! -e netlify.toml
+          test ! -e netlify/functions/api.js
+
+      - name: Check application JavaScript syntax
+        run: |
+          node --check app.js
+          node --check routes/admin.js
+          node --check routes/auth.js
+          node --check middleware/auth.js
+          node --check config/seed.js
+          node --check scripts/reset-admin.js
+          node --check utils/permissions.js
+          node --check admin/admin.js
+          node --check scripts/build-pages.js
+
+      - name: Bundle preview and production configs without deploying
+        run: npm run check:worker

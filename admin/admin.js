@@ -7,6 +7,19 @@
   const toLocal = (d) => { const x = new Date(d); return isNaN(x) ? '' : new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   const view = $('#view');
   let me = null;
+  const permissionInfo = [
+    { key: 'dashboard', label: 'Översikt', hint: 'Se statistik och snabböversikt.' },
+    { key: 'posts', label: 'Nyheter', hint: 'Skapa, ändra, publicera och radera nyheter.' },
+    { key: 'board', label: 'Styrelsen', hint: 'Hantera personer och profilbilder.' },
+    { key: 'messages', label: 'Meddelanden', hint: 'Läsa, markera och radera kontaktmeddelanden.' },
+    { key: 'settings', label: 'Inställningar', hint: 'Ändra webbplatsens texter, länkar och bilder.' },
+    { key: 'users', label: 'Användare & behörigheter', hint: 'Skapa konton och dela ut de behörigheter du själv har.' },
+  ];
+  const hasPermission = (key) => me?.role === 'superadmin' || me?.permissions?.[key] === true;
+  const permissionBadges = (u) => u.role === 'superadmin'
+    ? '<span class="badge pub">Alla behörigheter</span>'
+    : permissionInfo.filter((p) => u.permissions?.[p.key]).map((p) => `<span class="permission-tag">${esc(p.label)}</span>`).join('') || '<span class="muted small">Inga behörigheter</span>';
+
 
   async function api(url, method = 'GET', body) {
     const o = { method, headers: {}, credentials: 'same-origin' };
@@ -88,15 +101,15 @@
     const s = await api('/api/admin/stats');
     const stat = (n, l, h) => `<a class="stat" href="${h}"><b>${n}</b><span>${l}</span></a>`;
     view.innerHTML = `
-      <div class="page-head"><div><h1>Översikt</h1><p class="muted">Välkommen tillbaka, ${esc(me.name)}.</p></div><a class="btn btn-primary" href="#editor/new">+ Ny nyhet</a></div>
-      <div class="stats">${stat(s.published, 'Publicerade nyheter', '#posts')}${stat(s.drafts, 'Utkast', '#posts')}${stat(s.members, 'I styrelsen', '#board')}${stat(s.unread, 'Olästa meddelanden', '#messages')}${stat(s.users, 'Inloggningar', '#users')}</div>
+      <div class="page-head"><div><h1>Översikt</h1><p class="muted">Välkommen tillbaka, ${esc(me.name)}.</p></div>${hasPermission('posts') ? '<a class="btn btn-primary" href="#editor/new">+ Ny nyhet</a>' : ''}</div>
+      <div class="stats">${hasPermission('posts') ? stat(s.published, 'Publicerade nyheter', '#posts') + stat(s.drafts, 'Utkast', '#posts') : ''}${hasPermission('board') ? stat(s.members, 'I styrelsen', '#board') : ''}${hasPermission('messages') ? stat(s.unread, 'Olästa meddelanden', '#messages') : ''}${hasPermission('users') ? stat(s.users, 'Inloggningar', '#users') : ''}</div>
       <div class="grid2">
         <section class="card"><h2>Senast ändrade nyheter</h2>
-          ${s.recent.length ? `<table><tbody>${s.recent.map((p) => `<tr><td><a href="#editor/${p._id}"><strong>${esc(p.title)}</strong></a></td><td>${badge(p)}</td><td class="muted small">${fmt(p.publishedAt)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Inga nyheter ännu.</p>'}
+          ${s.recent.length ? `<table><tbody>${s.recent.map((p) => `<tr><td>${hasPermission('posts') ? `<a href="#editor/${p._id}"><strong>${esc(p.title)}</strong></a>` : `<strong>${esc(p.title)}</strong>`}</td><td>${badge(p)}</td><td class="muted small">${fmt(p.publishedAt)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Inga nyheter ännu.</p>'}
         </section>
         <section class="card"><h2>Snabbval</h2><div style="display:grid;gap:10px;margin-top:12px">
-          <a class="btn" href="#editor/new">✎ Skriv en nyhet</a><a class="btn" href="#board">☺ Redigera styrelsen</a>
-          <a class="btn" href="#settings">⚙ Länk till medlemsregistrering</a><a class="btn" href="#users">⚿ Hantera inloggningar</a><a class="btn" href="/" target="_blank" rel="noopener">↗ Visa webbplatsen</a></div></section>
+          ${hasPermission('posts') ? '<a class="btn" href="#editor/new">✎ Skriv en nyhet</a>' : ''}${hasPermission('board') ? '<a class="btn" href="#board">☺ Redigera styrelsen</a>' : ''}
+          ${hasPermission('settings') ? '<a class="btn" href="#settings">⚙ Inställningar</a>' : ''}${hasPermission('users') ? '<a class="btn" href="#users">⚿ Användare &amp; behörigheter</a>' : ''}<a class="btn" href="/" target="_blank" rel="noopener">↗ Visa webbplatsen</a></div></section>
       </div>`;
   };
 
@@ -237,26 +250,60 @@
   routes.users = async () => {
     const users = await api('/api/admin/users');
     view.innerHTML = `
-      <div class="page-head"><div><h1>Inloggningar</h1><p class="muted">Här hanterar du alla som kan logga in i adminpanelen. Det går inte att registrera sig på inloggningssidan – nya inloggningar skapas bara här.</p></div><button class="btn btn-primary" id="add">+ Ny inloggning</button></div>
-      <section class="card"><table><thead><tr><th>Namn</th><th>E-post</th><th>Skapad</th><th></th></tr></thead><tbody>
-      ${users.map((u) => `<tr data-id="${u._id}"><td><strong>${esc(u.name)}</strong> ${u._id === me.id ? '<span class="badge pub">Du</span>' : ''}</td><td>${esc(u.email)}</td><td class="muted small">${fmt(u.createdAt)}</td>
-        <td><div class="actions"><button class="btn btn-sm" data-edit>Redigera</button>${u._id === me.id ? '' : '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>'}</div></td></tr>`).join('')}</tbody></table></section>`;
+      <div class="page-head">
+        <div><h1>Användare &amp; behörigheter</h1><p class="muted">Skapa separata inloggningar och välj exakt vilka delar av adminpanelen varje person får använda.</p></div>
+        <button class="btn btn-primary" id="add">+ Skapa användare</button>
+      </div>
+      <section class="card users-intro">
+        <div class="users-intro-icon">⚿</div>
+        <div><strong>Du bestämmer åtkomsten</strong><p class="muted small">En användare ser bara de avsnitt som har tilldelats. Rättigheterna kontrolleras även på servern – inte bara i menyn.</p></div>
+      </section>
+      <section class="card">
+        <div class="users-table-wrap"><table><thead><tr><th>Användare</th><th>Behörigheter</th><th>Skapad</th><th></th></tr></thead><tbody>
+        ${users.map((u) => `<tr data-id="${u._id}">
+          <td><strong>${esc(u.name)}</strong> ${u._id === me.id ? '<span class="badge pub">Du</span>' : ''}<div class="muted small">${esc(u.email)}</div>
+          ${u.role === 'superadmin' ? '<div class="muted small">Huvudadministratör</div>' : ''}</td>
+          <td><div class="permission-tags">${permissionBadges(u)}</div></td>
+          <td class="muted small">${fmt(u.createdAt)}</td>
+          <td><div class="actions"><button class="btn btn-sm" data-edit>Redigera</button>${u._id === me.id || u.role === 'superadmin' ? '' : '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>'}</div></td>
+        </tr>`).join('')}</tbody></table></div>
+        ${users.length ? '' : '<p class="muted">Det finns inga användare ännu.</p>'}
+      </section>`;
     const open = (u) => {
-      const md = modal(u ? 'Redigera inloggning' : 'Ny inloggning', `<form id="uf" novalidate>
-        <div class="field"><label>Namn</label><input name="name" maxlength="100" value="${esc(u?.name || '')}"></div>
-        <div class="field"><label>E-post (användarnamn)</label><input name="email" type="email" required value="${esc(u?.email || '')}"></div>
-        <div class="field"><label>${u ? 'Nytt lösenord' : 'Lösenord'}</label><input name="password" type="password" autocomplete="new-password" ${u ? '' : 'required'}><div class="hint">${u ? 'Lämna tomt för att behålla nuvarande lösenord. ' : ''}Minst 10 tecken. Lösenord lagras krypterat i databasen.</div></div>
-        <button class="btn btn-primary" type="submit">Spara</button></form>`);
+      const editable = permissionInfo.filter((p) => hasPermission(p.key));
+      const permissionFields = !u || u.role !== 'superadmin'
+        ? (u && u._id === me.id
+          ? '<div class="permission-note">Du kan inte ändra dina egna behörigheter.</div>'
+          : `<div class="permission-grid">${editable.map((p) => `
+              <label class="permission-choice">
+                <input type="checkbox" name="permission" value="${p.key}" ${u?.permissions?.[p.key] ? 'checked' : ''}>
+                <span><strong>${esc(p.label)}</strong><small>${esc(p.hint)}</small></span>
+              </label>`).join('')}</div>
+            <p class="hint">Du kan bara dela ut de behörigheter du själv har. Markera inga rutor om kontot bara ska skapas utan åtkomst.</p>`)
+        : '<div class="permission-note">Huvudadministratören har alltid full behörighet. Den rollen kan inte delas ut från den här vyn.</div>';
+      const md = modal(u ? 'Redigera användare' : 'Skapa användare', `
+        <form id="uf" novalidate>
+          <div class="field"><label>Namn</label><input name="name" maxlength="100" required value="${esc(u?.name || '')}"></div>
+          <div class="field"><label>E-post (användarnamn)</label><input name="email" type="email" required value="${esc(u?.email || '')}"></div>
+          <div class="field"><label>${u ? 'Nytt lösenord' : 'Lösenord'}</label><input name="password" type="password" autocomplete="new-password" ${u ? '' : 'required'}><div class="hint">${u ? 'Lämna tomt för att behålla nuvarande lösenord. ' : ''}Minst 10 tecken.</div></div>
+          <div class="field"><label>Åtkomst i adminpanelen</label>${permissionFields}</div>
+          <button class="btn btn-primary" type="submit">Spara användare</button>
+        </form>`);
       const f = $('#uf', md.el);
       f.onsubmit = async (e) => {
         e.preventDefault();
         const b = $('button[type=submit]', f); b.disabled = true;
         try {
-          const d = { name: f.name.value, email: f.email.value }; if (f.password.value) d.password = f.password.value;
-          if (u) await api('/api/admin/users/' + u._id, 'PUT', d); else await api('/api/admin/users', 'POST', d);
-          md.close(); toast('Sparat.');
-          if (u && u._id === me.id) await loadMe();
-          routes.users();
+          const d = { name: f.name.value, email: f.email.value };
+          if (f.password.value) d.password = f.password.value;
+          const fields = $$('input[name="permission"]', f);
+          if (fields.length) {
+            d.permissions = {};
+            fields.forEach((field) => { d.permissions[field.value] = field.checked; });
+          }
+          if (u) await api('/api/admin/users/' + u._id, 'PUT', d);
+          else await api('/api/admin/users', 'POST', d);
+          md.close(); toast('Användaren är sparad.'); routes.users();
         } catch (er) { toast(er.message, true); b.disabled = false; }
       };
     };
@@ -264,9 +311,13 @@
     view.onclick = async (e) => {
       const tr = e.target.closest('tr[data-id]'); if (!tr) return;
       const u = users.find((x) => x._id === tr.dataset.id);
+      if (!u) return;
       try {
         if (e.target.closest('[data-edit]')) open(u);
-        if (e.target.closest('[data-del]') && confirm(`Ta bort inloggningen för ${u.email}?`)) { await api('/api/admin/users/' + u._id, 'DELETE'); toast('Inloggningen togs bort.'); routes.users(); }
+        if (e.target.closest('[data-del]') && confirm(`Ta bort användaren ${u.email}? Personen förlorar åtkomsten direkt.`)) {
+          await api('/api/admin/users/' + u._id, 'DELETE');
+          toast('Användaren togs bort.'); routes.users();
+        }
       } catch (er) { toast(er.message, true); }
     };
   };
@@ -341,7 +392,15 @@
   }
   async function router() {
     const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
-    $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === (name === 'editor' ? 'posts' : name)));
+    const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', settings: 'settings' };
+    const permission = required[name];
+    if (permission && !hasPermission(permission)) {
+      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'settings', 'users'].find((key) => hasPermission(key));
+      if (firstAllowed && location.hash !== '#' + firstAllowed) { location.hash = '#' + firstAllowed; return; }
+      view.innerHTML = '<section class="card"><h2>Ingen åtkomst</h2><p class="muted">Ditt konto har ännu inte fått behörighet till något avsnitt. Kontakta huvudadministratören.</p></section>';
+      return;
+    }
+    $('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === (name === 'editor' ? 'posts' : name)));
     $('#side').classList.remove('open');
     view.onclick = null;
     view.innerHTML = '<p class="muted">Laddar…</p>';
@@ -353,6 +412,7 @@
   async function loadMe() {
     me = await api('/api/auth/me');
     $('#me').textContent = me.email;
+    $('[data-permission]').forEach((link) => { link.hidden = !hasPermission(link.dataset.permission); });
     document.body.classList.add('ready');
   }
   $('#logout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); location.href = '/login.html'; };

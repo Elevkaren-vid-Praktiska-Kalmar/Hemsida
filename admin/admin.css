@@ -110,3 +110,22 @@ tbody tr{transition:background .15s}tbody tr:hover{background:#faf8f4}
 .modal{border-radius:16px;animation:mp .25s cubic-bezier(.2,.7,.2,1)}@keyframes mp{from{transform:translateY(14px) scale(.98);opacity:0}}
 .member{transition:transform .2s,box-shadow .2s}.member:hover{transform:translateY(-2px);box-shadow:0 16px 30px -20px rgba(10,15,44,.5)}
 .member img{border-radius:10px}
+
+
+/* ===== Användare och behörigheter ===== */
+.users-intro{display:flex;align-items:center;gap:16px;background:linear-gradient(115deg,#fff 0%,#f8f5ef 100%);border-color:#e8e1d7}
+.users-intro p{margin:5px 0 0;max-width:760px}
+.users-intro-icon{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:14px;background:#f1e5e7;color:var(--wine);font-size:1.45rem}
+.users-table-wrap{width:100%;overflow-x:auto}
+.permission-tags{display:flex;flex-wrap:wrap;gap:6px;min-width:170px}
+.permission-tag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:#f2eee7;color:#46404a;font-size:.73rem;font-weight:600;white-space:nowrap}
+.permission-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.permission-choice{display:flex;align-items:flex-start;gap:11px;padding:13px;border:1px solid var(--line);border-radius:11px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.permission-choice:hover{border-color:#b99aa3;background:#fcfaf8}
+.permission-choice:has(input:checked){border-color:var(--wine);background:#faf4f5}
+.permission-choice input{width:17px;height:17px;margin:2px 0 0;accent-color:var(--wine);flex:none}
+.permission-choice span{display:grid;gap:3px}
+.permission-choice strong{font-size:.87rem}
+.permission-choice small{font-size:.75rem;line-height:1.4;color:var(--muted)}
+.permission-note{padding:13px 15px;border-radius:10px;background:#f7f4ee;color:#555064;font-size:.86rem}
+@media(max-width:650px){.permission-grid{grid-template-columns:1fr}.users-intro{align-items:flex-start}.users-table-wrap td{min-width:130px}.users-table-wrap td:last-child{min-width:95px}}
