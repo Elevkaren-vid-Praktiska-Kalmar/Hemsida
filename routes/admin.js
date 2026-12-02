@@ -2,7 +2,7 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const slugify = require('slugify');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requirePermission, requireAnyPermission, hasPermission } = require('../middleware/auth');
 const { h, str, isEmail, safeImage, safeUrl, cleanHtml } = require('../utils');
 const Post = require('../models/Post');
 const Member = require('../models/Member');
@@ -30,6 +30,7 @@ function looksLikeImage(buf) {
 
 router.post(
   '/upload',
+  requireAnyPermission('posts', 'board', 'settings'),
   upload.single('image'),
   h(async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Ingen fil skickades.' });
@@ -42,6 +43,7 @@ router.post(
 /* ---------- Dashboard ---------- */
 router.get(
   '/stats',
+  requirePermission('dashboard'),
   h(async (req, res) => {
     const [published, drafts, members, unread, users, recent] = await Promise.all([
       Post.countDocuments({ status: 'published' }),
@@ -77,10 +79,11 @@ function postData(b) {
   };
 }
 
-router.get('/posts', h(async (req, res) => res.json(await Post.find().sort({ publishedAt: -1 }).select('-content'))));
+router.get('/posts', requirePermission('posts'), h(async (req, res) => res.json(await Post.find().sort({ publishedAt: -1 }).select('-content'))));
 
 router.get(
   '/posts/:id',
+  requirePermission('posts'),
   h(async (req, res) => {
     const p = await Post.findById(req.params.id);
     p ? res.json(p) : notFound(res);
@@ -89,6 +92,7 @@ router.get(
 
 router.post(
   '/posts',
+  requirePermission('posts'),
   h(async (req, res) => {
     const d = postData(req.body);
     if (!d.title) return res.status(400).json({ error: 'Rubrik krävs.' });
@@ -100,6 +104,7 @@ router.post(
 
 router.put(
   '/posts/:id',
+  requirePermission('posts'),
   h(async (req, res) => {
     const d = postData(req.body);
     if (!d.title) return res.status(400).json({ error: 'Rubrik krävs.' });
@@ -110,6 +115,7 @@ router.put(
 
 router.patch(
   '/posts/:id/status',
+  requirePermission('posts'),
   h(async (req, res) => {
     const status = req.body.status === 'published' ? 'published' : 'draft';
     const p = await Post.findByIdAndUpdate(req.params.id, { status }, { new: true });
@@ -119,6 +125,7 @@ router.patch(
 
 router.delete(
   '/posts/:id',
+  requirePermission('posts'),
   h(async (req, res) => {
     const p = await Post.findByIdAndDelete(req.params.id);
     p ? res.json({ ok: true }) : notFound(res);
@@ -131,10 +138,11 @@ function memberData(b) {
   return { name: str(b.name, 120), role: str(b.role, 120), email: isEmail(email) ? email : '', image: safeImage(b.image) };
 }
 
-router.get('/members', h(async (req, res) => res.json(await Member.find().sort({ order: 1, createdAt: 1 }))));
+router.get('/members', requirePermission('board'), h(async (req, res) => res.json(await Member.find().sort({ order: 1, createdAt: 1 }))));
 
 router.put(
   '/members/reorder',
+  requirePermission('board'),
   h(async (req, res) => {
     const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
     await Member.bulkWrite(ids.map((id, i) => ({ updateOne: { filter: { _id: id }, update: { order: i } } })));
@@ -144,6 +152,7 @@ router.put(
 
 router.post(
   '/members',
+  requirePermission('board'),
   h(async (req, res) => {
     const d = memberData(req.body);
     if (!d.name || !d.role) return res.status(400).json({ error: 'Namn och befattning krävs.' });
@@ -155,6 +164,7 @@ router.post(
 
 router.put(
   '/members/:id',
+  requirePermission('board'),
   h(async (req, res) => {
     const d = memberData(req.body);
     if (!d.name || !d.role) return res.status(400).json({ error: 'Namn och befattning krävs.' });
@@ -165,35 +175,71 @@ router.put(
 
 router.delete(
   '/members/:id',
+  requirePermission('board'),
   h(async (req, res) => {
     const m = await Member.findByIdAndDelete(req.params.id);
     m ? res.json({ ok: true }) : notFound(res);
   })
 );
 
-/* ---------- Inloggningsuppgifter (admin-användare) ---------- */
+/* ---------- Användare och behörigheter ---------- */
 const MIN_PW = 10;
 
-router.get('/users', h(async (req, res) => res.json(await User.find().sort({ createdAt: 1 }).select('-passwordHash'))));
+function permissionsFor(actor, requested, current = {}) {
+  const next = {};
+  for (const key of User.PERMISSION_KEYS) {
+    // En delegerad användaransvarig får bara dela ut rättigheter som hen själv har.
+    next[key] = hasPermission(actor, key)
+      ? Boolean(requested && requested[key])
+      : Boolean(current && current[key]);
+  }
+  return next;
+}
+
+router.get('/users', requirePermission('users'), h(async (req, res) => {
+  const filter = req.user.role === 'superadmin' ? {} : { role: { $ne: 'superadmin' } };
+  const users = await User.find(filter).sort({ createdAt: 1 }).select('-passwordHash');
+  res.json(users);
+}));
 
 router.post(
   '/users',
+  requirePermission('users'),
   h(async (req, res) => {
     const email = str(req.body.email, 200).toLowerCase();
     const password = String(req.body.password || '');
     if (!isEmail(email)) return res.status(400).json({ error: 'Ogiltig e-postadress.' });
     if (password.length < MIN_PW) return res.status(400).json({ error: `Lösenordet måste vara minst ${MIN_PW} tecken.` });
     if (await User.exists({ email })) return res.status(409).json({ error: 'E-postadressen används redan.' });
-    const u = await User.create({ email, name: str(req.body.name, 100) || 'Administratör', passwordHash: await bcrypt.hash(password, 12) });
-    res.status(201).json({ _id: u._id, email: u.email, name: u.name });
+
+    const u = await User.create({
+      email,
+      name: str(req.body.name, 100) || 'Administratör',
+      passwordHash: await bcrypt.hash(password, 12),
+      role: 'custom',
+      permissions: permissionsFor(req.user, req.body.permissions),
+    });
+    res.status(201).json({
+      _id: u._id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      permissions: u.permissions,
+      createdAt: u.createdAt,
+    });
   })
 );
 
 router.put(
   '/users/:id',
+  requirePermission('users'),
   h(async (req, res) => {
     const u = await User.findById(req.params.id);
     if (!u) return notFound(res);
+    if (u.role === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({ error: 'Du kan inte ändra en huvudadministratör.' });
+    }
+
     if (req.body.email !== undefined) {
       const email = str(req.body.email, 200).toLowerCase();
       if (!isEmail(email)) return res.status(400).json({ error: 'Ogiltig e-postadress.' });
@@ -205,29 +251,49 @@ router.put(
       if (String(req.body.password).length < MIN_PW) return res.status(400).json({ error: `Lösenordet måste vara minst ${MIN_PW} tecken.` });
       u.passwordHash = await bcrypt.hash(String(req.body.password), 12);
     }
+
+    if (req.body.permissions !== undefined && u.role !== 'superadmin') {
+      if (String(req.user._id) === String(u._id)) {
+        return res.status(400).json({ error: 'Du kan inte ändra dina egna behörigheter.' });
+      }
+      u.permissions = permissionsFor(req.user, req.body.permissions, u.permissions);
+    }
+    // Rollen superadmin kan inte tilldelas via API:t. Den utses endast vid installation/migrering.
     await u.save();
-    res.json({ _id: u._id, email: u.email, name: u.name });
+    res.json({
+      _id: u._id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      permissions: u.permissions,
+      createdAt: u.createdAt,
+    });
   })
 );
 
 router.delete(
   '/users/:id',
+  requirePermission('users'),
   h(async (req, res) => {
     if (String(req.user._id) === req.params.id) return res.status(400).json({ error: 'Du kan inte ta bort din egen inloggning.' });
-    if ((await User.countDocuments()) <= 1) return res.status(400).json({ error: 'Det måste finnas minst en inloggning.' });
-    const u = await User.findByIdAndDelete(req.params.id);
-    u ? res.json({ ok: true }) : notFound(res);
+    const u = await User.findById(req.params.id);
+    if (!u) return notFound(res);
+    if (u.role === 'superadmin') return res.status(400).json({ error: 'En huvudadministratör kan inte tas bort här.' });
+    await User.findByIdAndDelete(req.params.id);
+    res.json({ ok: true });
   })
 );
 
 /* ---------- Inställningar ---------- */
 router.get(
   '/settings',
+  requirePermission('settings'),
   h(async (req, res) => res.json(await Setting.get()))
 );
 
 router.put(
   '/settings',
+  requirePermission('settings'),
   h(async (req, res) => {
     const s = await Setting.get();
     const b = req.body;
@@ -249,10 +315,11 @@ router.put(
 );
 
 /* ---------- Meddelanden ---------- */
-router.get('/messages', h(async (req, res) => res.json(await Message.find().sort({ createdAt: -1 }).limit(200))));
+router.get('/messages', requirePermission('messages'), h(async (req, res) => res.json(await Message.find().sort({ createdAt: -1 }).limit(200))));
 
 router.patch(
   '/messages/:id',
+  requirePermission('messages'),
   h(async (req, res) => {
     const m = await Message.findByIdAndUpdate(req.params.id, { read: !!req.body.read }, { new: true });
     m ? res.json(m) : notFound(res);
@@ -261,6 +328,7 @@ router.patch(
 
 router.delete(
   '/messages/:id',
+  requirePermission('messages'),
   h(async (req, res) => {
     const m = await Message.findByIdAndDelete(req.params.id);
     m ? res.json({ ok: true }) : notFound(res);
