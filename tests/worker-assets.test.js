@@ -29,13 +29,13 @@ test('preview Worker is named hemsida and serves the built static assets', () =>
   assert.equal(preview.routes, undefined);
 });
 
-test('the Durable Object class is bound and migrated in both environments', () => {
+test('the SQLite-backed Durable Object class is bound and migrated in both environments', () => {
   for (const config of [preview, production]) {
     assert.deepEqual(config.durable_objects.bindings, [
       { name: 'MONGODB_CONNECTION', class_name: 'MongoDBConnection' },
     ]);
     assert.deepEqual(config.migrations, [
-      { tag: 'v1', new_classes: ['MongoDBConnection'] },
+      { tag: 'v1', new_sqlite_classes: ['MongoDBConnection'] },
     ]);
     assert.equal(config.name, 'hemsida');
     assert.equal(config.assets.binding, 'ASSETS');
