@@ -1,4 +1,4 @@
-// Gemensam Express-app. Används av server.js (lokalt/egen server) och av Netlify Functions.
+// Gemensam Express-app. Används av server.js (lokalt) och Cloudflare Worker.
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
@@ -67,7 +67,7 @@ module.exports = function create({ withSite = false } = {}) {
   app.use('/api', require('./routes/public'));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Hittades inte.' }));
 
-  // --- Webbplatsen (endast när vi kör egen server; på Netlify serveras filerna av Netlify) ---
+  // --- Webbplatsen (endast när vi kör egen server; Cloudflare Pages serverar statiska filer) ---
   if (withSite) {
     app.use('/admin', authPage, express.static(path.join(ROOT, 'admin')));
     app.get('/nyheter/:slug', (req, res) => res.sendFile(path.join(ROOT, 'nyhet.html')));
