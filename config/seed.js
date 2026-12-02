@@ -14,12 +14,33 @@ module.exports = async function seed() {
         email,
         name: process.env.ADMIN_NAME || 'Administratör',
         passwordHash: await bcrypt.hash(password, 12),
+        role: 'superadmin',
+        permissions: Object.fromEntries(User.PERMISSION_KEYS.map((key) => [key, true])),
       });
       console.log(`✔ Administratör skapad i databasen: ${email}`);
     }
   }
   if ((await User.countDocuments()) === 0) {
     console.warn('⚠ Det finns ingen administratör. Sätt ADMIN_EMAIL och ADMIN_PASSWORD i .env och starta om.');
+  }
+
+  // Migrera äldre konton utan roll. De behåller sina tidigare fulla adminrättigheter,
+  // men blir vanliga konton som huvudadministratören kan begränsa.
+  const fullPermissions = Object.fromEntries(User.PERMISSION_KEYS.map((key) => [key, true]));
+  await User.collection.updateMany(
+    { role: { $exists: false } },
+    { $set: { role: 'custom', permissions: fullPermissions } }
+  );
+
+  // ADMIN_EMAIL utses till huvudadministratör. Om den inte är satt används äldsta kontot.
+  const primaryAdmin =
+    (email && (await User.findOne({ email }))) ||
+    (await User.findOne().sort({ createdAt: 1, _id: 1 }));
+  if (primaryAdmin) {
+    await User.updateOne(
+      { _id: primaryAdmin._id },
+      { $set: { role: 'superadmin', permissions: fullPermissions } }
+    );
   }
 
   // --- Inställningar ---
