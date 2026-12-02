@@ -101,15 +101,15 @@
     const s = await api('/api/admin/stats');
     const stat = (n, l, h) => `<a class="stat" href="${h}"><b>${n}</b><span>${l}</span></a>`;
     view.innerHTML = `
-      <div class="page-head"><div><h1>Översikt</h1><p class="muted">Välkommen tillbaka, ${esc(me.name)}.</p></div><a class="btn btn-primary" href="#editor/new">+ Ny nyhet</a></div>
-      <div class="stats">${stat(s.published, 'Publicerade nyheter', '#posts')}${stat(s.drafts, 'Utkast', '#posts')}${stat(s.members, 'I styrelsen', '#board')}${stat(s.unread, 'Olästa meddelanden', '#messages')}${stat(s.users, 'Inloggningar', '#users')}</div>
+      <div class="page-head"><div><h1>Översikt</h1><p class="muted">Välkommen tillbaka, ${esc(me.name)}.</p></div>${hasPermission('posts') ? '<a class="btn btn-primary" href="#editor/new">+ Ny nyhet</a>' : ''}</div>
+      <div class="stats">${hasPermission('posts') ? stat(s.published, 'Publicerade nyheter', '#posts') + stat(s.drafts, 'Utkast', '#posts') : ''}${hasPermission('board') ? stat(s.members, 'I styrelsen', '#board') : ''}${hasPermission('messages') ? stat(s.unread, 'Olästa meddelanden', '#messages') : ''}${hasPermission('users') ? stat(s.users, 'Inloggningar', '#users') : ''}</div>
       <div class="grid2">
         <section class="card"><h2>Senast ändrade nyheter</h2>
-          ${s.recent.length ? `<table><tbody>${s.recent.map((p) => `<tr><td><a href="#editor/${p._id}"><strong>${esc(p.title)}</strong></a></td><td>${badge(p)}</td><td class="muted small">${fmt(p.publishedAt)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Inga nyheter ännu.</p>'}
+          ${s.recent.length ? `<table><tbody>${s.recent.map((p) => `<tr><td>${hasPermission('posts') ? `<a href="#editor/${p._id}"><strong>${esc(p.title)}</strong></a>` : `<strong>${esc(p.title)}</strong>`}</td><td>${badge(p)}</td><td class="muted small">${fmt(p.publishedAt)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Inga nyheter ännu.</p>'}
         </section>
         <section class="card"><h2>Snabbval</h2><div style="display:grid;gap:10px;margin-top:12px">
-          <a class="btn" href="#editor/new">✎ Skriv en nyhet</a><a class="btn" href="#board">☺ Redigera styrelsen</a>
-          <a class="btn" href="#settings">⚙ Länk till medlemsregistrering</a>${hasPermission('users') ? '<a class="btn" href="#users">⚿ Användare &amp; behörigheter</a>' : ''}<a class="btn" href="/" target="_blank" rel="noopener">↗ Visa webbplatsen</a></div></section>
+          ${hasPermission('posts') ? '<a class="btn" href="#editor/new">✎ Skriv en nyhet</a>' : ''}${hasPermission('board') ? '<a class="btn" href="#board">☺ Redigera styrelsen</a>' : ''}
+          ${hasPermission('settings') ? '<a class="btn" href="#settings">⚙ Inställningar</a>' : ''}${hasPermission('users') ? '<a class="btn" href="#users">⚿ Användare &amp; behörigheter</a>' : ''}<a class="btn" href="/" target="_blank" rel="noopener">↗ Visa webbplatsen</a></div></section>
       </div>`;
   };
 
