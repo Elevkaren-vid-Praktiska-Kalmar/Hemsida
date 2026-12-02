@@ -8,7 +8,7 @@
     "dev": "node --watch server.js",
     "reset-admin": "node scripts/reset-admin.js",
     "build": "node scripts/build-netlify.js",
-    "deploy:worker": "wrangler deploy --config wrangler.jsonc",
+    "deploy:worker": "npx --yes wrangler@latest deploy --config wrangler.jsonc",
     "check:worker": "npx --yes wrangler@latest deploy --dry-run --config wrangler.jsonc"
   },
   "engines": {
