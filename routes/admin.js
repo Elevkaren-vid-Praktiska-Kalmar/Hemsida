@@ -4,6 +4,7 @@ const multer = require('multer');
 const slugify = require('slugify');
 const { requireAuth, requirePermission, requireAnyPermission, hasPermission } = require('../middleware/auth');
 const { h, str, isEmail, safeImage, safeUrl, cleanHtml } = require('../utils');
+const { permissionsFor } = require('../utils/permissions');
 const Post = require('../models/Post');
 const Member = require('../models/Member');
 const User = require('../models/User');
@@ -184,17 +185,6 @@ router.delete(
 
 /* ---------- Användare och behörigheter ---------- */
 const MIN_PW = 10;
-
-function permissionsFor(actor, requested, current = {}) {
-  const next = {};
-  for (const key of User.PERMISSION_KEYS) {
-    // En delegerad användaransvarig får bara dela ut rättigheter som hen själv har.
-    next[key] = hasPermission(actor, key)
-      ? Boolean(requested && requested[key])
-      : Boolean(current && current[key]);
-  }
-  return next;
-}
 
 router.get('/users', requirePermission('users'), h(async (req, res) => {
   const filter = req.user.role === 'superadmin' ? {} : { role: { $ne: 'superadmin' } };
