@@ -8,7 +8,7 @@ fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
 
 for (const file of fs.readdirSync(root)) {
-  if (file.endsWith('.html') || file === 'robots.txt') {
+  if (file.endsWith('.html') || ['robots.txt', '_headers', '_redirects'].includes(file)) {
     fs.copyFileSync(path.join(root, file), path.join(dist, file));
   }
 }
