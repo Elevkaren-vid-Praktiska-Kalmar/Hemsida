@@ -10,7 +10,8 @@
     "build": "echo Cloudflare Pages static site",
     "deploy:worker": "npx --yes wrangler@latest deploy --config wrangler.jsonc",
     "deploy:worker:production": "npx --yes wrangler@latest deploy --config wrangler.production.jsonc",
-    "check:worker": "npx --yes wrangler@latest deploy --dry-run --config wrangler.jsonc && npx --yes wrangler@latest deploy --dry-run --config wrangler.production.jsonc"
+    "check:worker": "npx --yes wrangler@latest deploy --dry-run --config wrangler.jsonc && npx --yes wrangler@latest deploy --dry-run --config wrangler.production.jsonc",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20.19.0"
