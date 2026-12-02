@@ -28,5 +28,17 @@ jobs:
           node --check worker.mjs
           node -e "for (const file of ['wrangler.jsonc', 'wrangler.production.jsonc']) JSON.parse(require('node:fs').readFileSync(file, 'utf8'))"
 
+      - name: Run admin permission tests
+        run: npm test
+
+      - name: Check application JavaScript syntax
+        run: |
+          node --check app.js
+          node --check routes/admin.js
+          node --check routes/auth.js
+          node --check middleware/auth.js
+          node --check config/seed.js
+          node --check admin/admin.js
+
       - name: Bundle preview and production configs without deploying
         run: npm run check:worker
