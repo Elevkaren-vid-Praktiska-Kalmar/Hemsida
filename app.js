@@ -8,8 +8,6 @@ const connectDB = require('./config/db');
 const seed = require('./config/seed');
 const { authPage } = require('./middleware/auth');
 
-const ROOT = __dirname;
-
 let ready = null;
 function ensureReady() {
   if (!ready) {
@@ -69,10 +67,12 @@ module.exports = function create({ withSite = false } = {}) {
 
   // --- Webbplatsen (endast när vi kör egen server; Cloudflare Pages serverar statiska filer) ---
   if (withSite) {
+    // __dirname only exists in the local Node.js server, not in the Worker runtime.
+    const ROOT = __dirname;
     app.use('/admin', authPage, express.static(path.join(ROOT, 'admin')));
     app.get('/nyheter/:slug', (req, res) => res.sendFile(path.join(ROOT, 'nyhet.html')));
     // Släpp bara igenom publika filer – aldrig server.js, .env, package.json m.m.
-    const allow = /^\/(?:[\w-]+(?:\.html)?|(?:css|js|images)\/[\w./-]+|robots\.txt)?$/;
+    const allow = /^\\/(?:[\\w-]+(?:\\.html)?|(?:css|js|images)\\/[\\w./-]+|robots\\.txt)?$/;
     app.use((req, res, next) => (allow.test(req.path) && !req.path.includes('..') ? next() : res.status(404).sendFile(path.join(ROOT, '404.html'))));
     app.use(express.static(ROOT, { extensions: ['html'], maxAge: '1h', dotfiles: 'ignore' }));
     app.use((req, res) => res.status(404).sendFile(path.join(ROOT, '404.html')));
