@@ -22,7 +22,7 @@ has passed the staging checks.
 
 ## Build the static assets
 
-Use Node.js 20.19 or newer:
+Use Node.js 24 (or a newer supported LTS release):
 
 ```sh
 npm install
@@ -132,6 +132,9 @@ custom-domain assignments and DNS records. Keep MongoDB Atlas unchanged.
 
 ## Runtime notes
 
+- The Durable Object namespace uses a SQLite-backed `new_sqlite_classes` migration.
+  Cloudflare requires this for newly created namespaces on accounts without an existing
+  key-value-backed namespace; it is supported on the Workers Free plan.
 - The API uses a single named Durable Object to reuse one Mongoose connection. This is a
   suitable low-traffic arrangement but the single object is a throughput bottleneck for
   larger workloads.
