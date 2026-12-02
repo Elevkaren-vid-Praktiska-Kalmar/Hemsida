@@ -535,65 +535,67 @@ a,button,summary{-webkit-tap-highlight-color:transparent}
 @media(prefers-reduced-motion:reduce){.brand,.nav-actions,.nav-links>a{animation:none}.btn.tap::after{animation:none}}
 
  
-/* ---------- Animerade Early Access-remsor på publika sidor ---------- */
+/* ---------- Elegante, animierte Early-Access-Seitenstreifen ---------- */
 body::before,
 body::after{
-  content:"BUGGAR KAN FÖREKOMMA  ·  UNDER UNDERHÅLL  ·  BUGGAR KAN FÖREKOMMA  ·  ";
+  content:"BUGGAR KAN FÖREKOMMA  •  UNDERHÅLL PÅGÅR  •  BUGGAR KAN FÖREKOMMA  •  ";
   position:fixed;
   z-index:999;
   top:0;
   bottom:0;
-  width:30px;
+  width:36px;
+  box-sizing:border-box;
   display:flex;
   align-items:center;
-  justify-content:flex-start;
+  justify-content:center;
+  padding:22px 0;
   overflow:hidden;
-  padding:18px 0;
-  background:repeating-linear-gradient(
-    135deg,
-    #ffd21a 0 9px,
-    #171717 9px 18px
+  background-color:#171717;
+  background-image:repeating-linear-gradient(
+    45deg,
+    #171717 0 11px,
+    #f5c400 11px 22px
   );
-  background-size:38px 38px;
+  background-size:31.1127px 31.1127px;
   color:#fff;
-  font:800 10px/1.35 var(--sans);
-  letter-spacing:.13em;
+  font:800 10px/1.45 var(--sans);
+  letter-spacing:.11em;
   text-align:center;
-  text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8);
+  text-shadow:0 1px 3px rgba(0,0,0,.95);
   writing-mode:vertical-rl;
   text-orientation:mixed;
+  overflow-wrap:normal;
   white-space:normal;
-  overflow-wrap:anywhere;
   pointer-events:none;
   user-select:none;
-  box-shadow:0 0 18px rgba(0,0,0,.24),inset 0 0 0 1px rgba(255,255,255,.28);
-  animation:alpha-stripe-flow 1.8s linear infinite,alpha-stripe-glow 3.2s ease-in-out infinite;
+  box-shadow:0 0 14px rgba(0,0,0,.18),inset 0 0 0 1px rgba(255,255,255,.2);
+  animation:alpha-stripe-drift 18s linear infinite;
+  will-change:background-position;
 }
 body::before{
   left:0;
   transform:rotate(180deg);
+  animation-delay:-7s;
 }
 body::after{
   right:0;
-  transform:rotate(180deg);
-  animation-delay:-.9s, -1.6s;
+  animation-delay:-13s;
 }
-@keyframes alpha-stripe-flow{
-  to{background-position:38px 38px}
-}
-@keyframes alpha-stripe-glow{
-  0%,100%{filter:brightness(.96)}
-  50%{filter:brightness(1.16)}
+@keyframes alpha-stripe-drift{
+  from{background-position:0 0}
+  to{background-position:31.1127px 31.1127px}
 }
 @media(max-width:620px){
   body::before,body::after{
-    width:19px;
-    padding:10px 0;
-    font-size:7px;
-    letter-spacing:.08em;
-    background-size:30px 30px;
+    width:25px;
+    padding:14px 0;
+    font-size:8px;
+    letter-spacing:.07em;
   }
 }
 @media(prefers-reduced-motion:reduce){
-  body::before,body::after{animation:none}
+  body::before,body::after{
+    animation:none;
+    will-change:auto;
+  }
 }
