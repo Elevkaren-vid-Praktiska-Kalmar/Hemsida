@@ -2,13 +2,11 @@
 // Static files are handled by Workers Static Assets. /api is forwarded to
 // one Durable Object, which owns the Mongoose connection to MongoDB Atlas.
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { DurableObject } from "cloudflare:workers";
 import { handleAsNodeRequest } from "cloudflare:node";
+import createApp from "./app.js";
+import isApiRequest from "./utils/is-api-request.js";
 
-const require = createRequire(import.meta.url);
-const createApp = require("./app.js");
-const isApiRequest = require("./utils/is-api-request.js");
 const API_PORT = 8787;
 
 export class MongoDBConnection extends DurableObject {
