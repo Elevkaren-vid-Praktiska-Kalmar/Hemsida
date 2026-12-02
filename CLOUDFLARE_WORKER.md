@@ -3,24 +3,22 @@
 The target deployment uses one Cloudflare Worker named `hemsida` for both the public
 website and its API. Cloudflare Workers Static Assets serves the files in `dist/`.
 Requests to `/api` and `/api/*` are sent to the Express application inside one Durable
-Object. That Durable Object owns the Mongoose connection to the existing MongoDB Atlas
-database.
+Object. That Durable Object owns the Mongoose connection to MongoDB Atlas.
 
 The existing Cloudflare Pages project named `hemsida` can remain in place during the
-migration. Cloudflare allows a Worker to use the same name as an existing Pages project.
-Do not delete the Pages project or change its custom domain until the Worker has passed
-the staging checks.
+migration. The Pages project and Worker are separate products and can coexist with the
+same name. Do not delete the Pages project or change its custom domain until the Worker
+has passed the staging checks.
 
 ## What stays the same
 
-- The existing MongoDB Atlas cluster and database are kept. No database reset or data
-  migration is needed.
-- The existing API paths, such as `/api/settings`, `/api/board`, and `/api/posts`,
+- The existing MongoDB Atlas cluster and database are kept. No reset or data migration
+  is required.
+- Existing API paths, Express routes, authentication, cookies, and the admin interface
   remain unchanged.
-- The existing Express routes, authentication, cookies, and admin interface remain in
-  the repository.
 - The existing `_headers` and `_redirects` files are included in the static asset build.
-  This preserves the site's security headers, TalkSilo allowance, and news URL rewrite.
+- The Pages project and its variables remain available as a rollback option during
+  staging.
 
 ## Build the static assets
 
@@ -36,92 +34,96 @@ admin interface, `robots.txt`, and the Cloudflare static asset rules. Server-sid
 files, database models, configuration files, and package metadata are not copied into
 the public asset directory.
 
-## Create and connect the Worker
+## Configure GitHub Actions secrets
 
-In Cloudflare:
+The repository includes a manually triggered staging deployment workflow:
+`.github/workflows/deploy-worker-staging.yml`.
 
-1. Open **Workers & Pages** and create a Worker connected to the existing GitHub
-   repository `Elevkaren-vid-Praktiska-Kalmar/Hemsida`.
-2. Name the Worker exactly **`hemsida`**. This must match the `name` in
-   `wrangler.jsonc`; it is valid for this to match the existing Pages project name.
-3. Set the repository root directory to `/` and the production branch to `main`.
-4. In the Worker **Build** settings, set the build command to `npm run build`.
-5. For the initial staging deployment, set the deploy command to
-   `npm run deploy:worker`. This uses `wrangler.jsonc`, which has a `workers.dev`
-   endpoint and deliberately does not attach the production domain.
+In GitHub, open the repository **Settings → Secrets and variables → Actions** and add
+these repository secrets:
 
-Workers Builds settings are stored in Cloudflare, not in this repository. When the
-production cutover is approved, change the Workers Builds deploy command to
-`npm run deploy:worker:production` so future pushes deploy the production config.
+| Secret name | Purpose |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Authenticates Wrangler to Cloudflare |
+| `CLOUDFLARE_ACCOUNT_ID` | Selects the Cloudflare account |
+| `MONGODB_URI` | MongoDB Atlas connection string used by this Worker |
+| `JWT_SECRET` | Signs and verifies login tokens |
+| `ADMIN_PASSWORD` | Initial administrator password used by the app's seed logic |
 
-## Configure the Worker runtime values
+Do not paste any of these values into Git, workflow files, pull requests, or chat messages.
+Use the actual current MongoDB URI and the intended JWT/admin-password values. The Pages
+project's encrypted secrets cannot be read or copied automatically by GitHub Actions, so
+the values must be entered into GitHub Secrets by the repository owner.
 
-The Pages project's variables do not automatically transfer to the new Worker. Add the
-following values in the **Worker** under **Settings → Variables and Secrets**.
+The Cloudflare API token must have Workers **Admin** permission at the account's Workers
+product scope for the first deployment, because Wrangler must create a Worker that does
+not exist yet. After the Worker exists, the token can be narrowed to Workers **Editor**
+scoped to that Worker where Cloudflare's token configuration permits it. Keep the token
+stored only as the GitHub Actions secret.
 
-Secrets (store as encrypted secrets):
+The non-secret variables are already declared in both Wrangler configurations:
 
-- `MONGODB_URI`
-- `JWT_SECRET`
-- `ADMIN_PASSWORD`
-
-Non-secret text variables:
-
-- `ADMIN_EMAIL`
-- `ADMIN_NAME`
+- `ADMIN_EMAIL` = `kontakt@praktiskaelevkaren.se`
+- `ADMIN_NAME` = `Administratör`
 - `COOKIE_SECURE` = `true`
 
-Do not put secret values in Git, build variables, README files, or issue comments.
-Keep the existing Pages variables in place while the Pages project is still used.
+The workflow creates a short-lived JSON file in the GitHub runner's temporary directory
+from the three secret values and passes it to `wrangler deploy --secrets-file`. It never
+prints the values. The temporary file is not committed to the repository. With
+`nodejs_compat` and this Worker's compatibility date, configured Worker variables and
+secrets are available to the existing Node.js application through `process.env`.
 
-The Worker uses Node.js compatibility and the supported `process.env` integration to
-read its runtime variables. Mongoose 9 and later is supported by Cloudflare Workers when
-Node.js compatibility is enabled.
+## Deploy the staging Worker
+
+After the PR is merged and all five GitHub Actions secrets are configured:
+
+1. Open the repository's **Actions** tab.
+2. Select **Deploy Cloudflare Worker (staging)**.
+3. Choose **Run workflow** on the `main` branch.
+
+This workflow builds the public assets, runs `npm test`, and deploys
+`wrangler.jsonc`. It creates or updates the Worker named `hemsida` on its
+`workers.dev` hostname. It does not attach production custom domains or change DNS.
+
+The Pages variables do not automatically transfer to the Worker. The three secret
+values listed above are uploaded to the Worker by this workflow; the three plain-text
+variables are supplied by the Wrangler configuration.
 
 ## Verify the staging deployment
 
-Use the `workers.dev` hostname shown in the Cloudflare Worker overview. Check:
+Use the `workers.dev` hostname shown in Cloudflare under **Workers & Pages → hemsida
+(Worker) → Overview**. Check:
 
-- `GET /api/health` returns JSON with `ok: true`. This endpoint runs after the
-  application has connected to MongoDB and completed its startup checks.
+- `GET /api/health` returns JSON with `ok: true`.
 - `GET /api/settings`, `GET /api/board`, and `GET /api/posts` return data.
 - The homepage, CSS, JavaScript, images, and `/nyheter/<slug>` pages load.
 - Login, logout, authorized admin requests, edits, and image uploads work.
 - The site's TalkSilo widget loads.
 
-A successful GitHub dry-run only checks the bundle and configuration. It does not prove
-that the Worker can reach Atlas. Use the live `/api/health` response and Worker logs for
-that verification.
+A successful GitHub test or Wrangler dry-run does not prove that the Worker can reach
+Atlas. If the API reports a database connection error, check the exact URI configured
+in the GitHub secret, Atlas database-user permissions, and Atlas Network Access. Do not
+reset the database as a connection troubleshooting step.
 
 ## Production domain cutover
 
 Only do this after staging passes. Keep the Pages project as a rollback option.
 
-1. Record the current Pages custom domains and the exact DNS records used by
-   Pages for `praktiskaelevkaren.se` and `www.praktiskaelevkaren.se`.
-2. In DNS, remove only the existing Pages website record(s) for the hostname(s) being
-   migrated, then remove those hostname assignments from the Pages project. Do not
-   delete or change mail-related MX, SPF, DKIM, or domain-verification TXT records.
-   Cloudflare cannot create a Worker Custom Domain on a hostname that still has an
-   existing CNAME record.
-3. After the Pages CNAME record(s) are gone, change the Workers Builds deploy command to
-   `npm run deploy:worker:production`. Do not trigger a production build before this
-   point.
-4. Deploy the production configuration with:
-
-   ```sh
-   npm run deploy:worker:production
-   ```
-
-   The production config creates Worker Custom Domains for the apex and `www`
-   hostnames. Cloudflare creates the DNS records and certificates for those hostnames.
-5. Verify the homepage and `/api/health` on both hostnames, and confirm email DNS records
-   are still present.
+1. Record the current Pages custom domains and the exact DNS records used by Pages for
+   `praktiskaelevkaren.se` and `www.praktiskaelevkaren.se`.
+2. Detach only the website hostnames from Pages and remove only the corresponding
+   website DNS records. Do not delete or change mail-related MX, SPF, DKIM, or
+   domain-verification TXT records. Cloudflare cannot create a Worker Custom Domain on a
+   hostname that still has an existing Pages CNAME assignment.
+3. From an authenticated environment with the same GitHub secret values available, build
+   the assets and deploy `wrangler.production.jsonc` with a `--secrets-file` containing
+   the three Worker secrets. Do not run this production deploy before the domain
+   assignments and DNS records have been reviewed.
+4. Verify the homepage and API on both hostnames, and confirm email DNS records remain.
 
 There can be a short interruption while a Pages custom domain is detached and the Worker
 Custom Domain is created. Keep the Pages project and its latest successful deployment
-until the new Worker has been verified. Do not delete the Pages project as part of this
-PR.
+until the new website is verified. Do not delete the Pages project during this migration.
 
 ## Rollback
 
