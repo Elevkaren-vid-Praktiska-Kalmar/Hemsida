@@ -5,6 +5,8 @@ const {
   requirePermission,
   requireAnyPermission,
 } = require('../middleware/auth');
+const User = require('../models/User');
+const { permissionsFor } = require('../utils/permissions');
 
 const admin = { role: 'superadmin', permissions: {} };
 const editor = { role: 'custom', permissions: { posts: true, dashboard: false } };
@@ -58,4 +60,32 @@ test('kombinerade rättigheter för uppladdningar kräver minst en match', () =>
   requireAnyPermission('board', 'settings')({ user: editor }, denied, () => { deniedNext = true; });
   assert.equal(deniedNext, false);
   assert.equal(denied.statusCode, 403);
+});
+
+test('nya användarkonton får inga rättigheter automatiskt', () => {
+  const user = new User({ name: 'Test', email: 'test@example.com', passwordHash: 'hash' });
+  assert.equal(user.role, 'custom');
+  for (const key of User.PERMISSION_KEYS) assert.equal(user.permissions[key], false);
+});
+
+test('en delegerad användaransvarig kan bara dela ut egna behörigheter', () => {
+  const manager = { role: 'custom', permissions: { users: true, posts: true } };
+  const granted = permissionsFor(manager, {
+    users: true, posts: true, board: true, messages: true, settings: true, dashboard: true,
+  });
+  assert.equal(granted.users, true);
+  assert.equal(granted.posts, true);
+  assert.equal(granted.board, false);
+  assert.equal(granted.messages, false);
+  assert.equal(granted.settings, false);
+  assert.equal(granted.dashboard, false);
+});
+
+test('en delegerad användaransvarig kan inte ändra rättigheter den själv saknar', () => {
+  const manager = { role: 'custom', permissions: { users: true } };
+  const existing = { posts: true, settings: true };
+  const kept = permissionsFor(manager, { posts: false, settings: false, users: false }, existing);
+  assert.equal(kept.posts, true);
+  assert.equal(kept.settings, true);
+  assert.equal(kept.users, false);
 });
