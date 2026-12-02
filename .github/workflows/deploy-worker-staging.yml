@@ -45,6 +45,10 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Verify Workers-compatible iconv-lite version
+        run: |
+          node -e "const version = require('iconv-lite/package.json').version; console.log('iconv-lite:', version); if (version !== '0.7.3') process.exit(1)"
+
       - name: Run application tests
         run: npm test
 
