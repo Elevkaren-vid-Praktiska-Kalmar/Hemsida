@@ -1,0 +1,106 @@
+// Gemensam Express-app. Används av server.js (lokalt/egen server) och av Netlify Functions.
+const path = require('path');
+const express = require('express');
+const helmet = require('helmet');
+const compression = require('compression');
+const cookieParser = require('cookie-parser');
+const connectDB = require('./config/db');
+const seed = require('./config/seed');
+const { authPage } = require('./middleware/auth');
+
+const ROOT = __dirname;
+
+let ready = null;
+function ensureReady() {
+  if (!ready) {
+    ready = (async () => {
+      for (const key of ['MONGODB_URI', 'JWT_SECRET']) {
+        if (!process.env[key]) throw Object.assign(new Error(`Servern saknar miljövariabeln ${key}.`), { userFacing: true });
+      }
+      await connectDB();
+      await seed();
+    })().catch((e) => {
+      ready = null;
+      throw e;
+    });
+  }
+  return ready;
+}
+
+module.exports = function create({ withSite = false } = {}) {
+  const app = express();
+  app.ensureReady = ensureReady;
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+          'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+          'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          'font-src': ["'self'", 'https://fonts.gstatic.com'],
+          'upgrade-insecure-requests': null,
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+    })
+  );
+  app.use(compression());
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+
+  // --- API (ansluter till databasen vid behov) ---
+  app.use('/api', async (req, res, next) => {
+    try {
+      await ensureReady();
+      next();
+    } catch (e) {
+      console.error('Databasfel:', e.message);
+      res.status(503).json({
+        error: e.userFacing ? e.message : 'Kunde inte ansluta till databasen. Kontrollera MONGODB_URI och att MongoDB Atlas tillåter anslutningar (Network Access).',
+      });
+    }
+  });
+  app.use('/api/auth', require('./routes/auth'));
+  app.use('/api/admin', require('./routes/admin'));
+  app.use('/api', require('./routes/public'));
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Hittades inte.' }));
+
+  // --- Webbplatsen (endast när vi kör egen server; på Netlify serveras filerna av Netlify) ---
+  if (withSite) {
+    app.use('/admin', authPage, express.static(path.join(ROOT, 'admin')));
+    app.get('/nyheter/:slug', (req, res) => res.sendFile(path.join(ROOT, 'nyhet.html')));
+    // Släpp bara igenom publika filer – aldrig server.js, .env, package.json m.m.
+    const allow = /^\/(?:[\w-]+(?:\.html)?|(?:css|js|images)\/[\w./-]+|robots\.txt)?$/;
+    app.use((req, res, next) => (allow.test(req.path) && !req.path.includes('..') ? next() : res.status(404).sendFile(path.join(ROOT, '404.html'))));
+    app.use(express.static(ROOT, { extensions: ['html'], maxAge: '1h', dotfiles: 'ignore' }));
+    app.use((req, res) => res.status(404).sendFile(path.join(ROOT, '404.html')));
+  }
+
+  // --- Felhantering ---
+  app.use((err, req, res, next) => {
+    let status = err.status || 500;
+    let message = err.message;
+    if (err.name === 'MulterError') {
+      status = 400;
+      message = err.code === 'LIMIT_FILE_SIZE' ? 'Bilden är för stor.' : 'Uppladdningen misslyckades.';
+    } else if (err.name === 'CastError') {
+      status = 404;
+      message = 'Hittades inte.';
+    } else if (err.code === 11000) {
+      status = 409;
+      message = 'Posten finns redan.';
+    } else if (err.type === 'entity.parse.failed') {
+      status = 400;
+      message = 'Ogiltig begäran.';
+    } else if (status === 500) {
+      console.error(err);
+      message = 'Ett serverfel inträffade.';
+    }
+    if (req.path.startsWith('/api')) return res.status(status).json({ error: message });
+    res.status(status).send(message);
+  });
+
+  return app;
+};

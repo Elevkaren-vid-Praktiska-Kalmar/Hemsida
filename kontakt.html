@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kontakt – Elevkåren Praktiska Gymnasiet Kalmar</title>
+<meta name="description" content="Kontakta Elevkåren vid Praktiska Gymnasiet Kalmar.">
+<meta name="theme-color" content="#0a0f2c">
+<meta property="og:title" content="Kontakt – Elevkåren Praktiska Gymnasiet Kalmar">
+<meta property="og:description" content="Kontakta Elevkåren vid Praktiska Gymnasiet Kalmar.">
+<meta property="og:image" content="/images/logo-640.png">
+<link rel="icon" type="image/png" href="/images/logo-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500;1,700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="contact">
+<a class="skip" href="#main">Hoppa till innehållet</a>
+<div id="site-header"></div>
+<main id="main">
+<section class="page-hero"><div class="container"><span class="eyebrow">Kontakt</span><h1>Hör av dig.</h1><p>Har du frågor, idéer eller något du vill lyfta? Vi vill gärna höra från dig.</p></div></section>
+<section class="section"><div class="container contact-grid">
+  <div class="contact-info reveal">
+    <div><h3>E-post</h3><a id="c-email" href="mailto:kontakt@praktiskaelevkaren.se">kontakt@praktiskaelevkaren.se</a></div>
+    <div id="c-phone-wrap" hidden><h3>Telefon</h3><a id="c-phone" href="#"></a></div>
+    <div><h3>Adress</h3><span id="c-address">Praktiska Gymnasiet Kalmar</span></div>
+    <div id="c-social-wrap" hidden><h3>Följ oss</h3><span id="c-social"></span></div>
+  </div>
+  <div class="reveal" style="--d:.1s">
+    <form class="form" id="contact-form" novalidate>
+      <div class="field"><label for="f-name">Namn</label><input id="f-name" name="name" autocomplete="name" required maxlength="120"></div>
+      <div class="field"><label for="f-email">E-post</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+      <div class="field"><label for="f-subject">Ämne</label><input id="f-subject" name="subject" maxlength="200"></div>
+      <div class="field"><label for="f-msg">Meddelande</label><textarea id="f-msg" name="message" required maxlength="5000"></textarea></div>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div id="form-msg" role="status" hidden></div>
+      <div><button class="btn btn-wine btn-xl" type="submit">Skicka meddelande</button></div>
+    </form>
+  </div>
+</div></section>
+</main>
+<div id="site-footer"></div>
+<script src="/js/app.js" defer></script>
+</body>
+</html>

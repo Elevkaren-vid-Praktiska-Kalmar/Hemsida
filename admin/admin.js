@@ -1,0 +1,362 @@
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (d) => (d ? new Date(d).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+  const toLocal = (d) => { const x = new Date(d); return isNaN(x) ? '' : new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+  const view = $('#view');
+  let me = null;
+
+  async function api(url, method = 'GET', body) {
+    const o = { method, headers: {}, credentials: 'same-origin' };
+    if (body instanceof FormData) o.body = body;
+    else if (body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    const r = await fetch(url, o);
+    if (r.status === 401) { location.href = '/login.html'; throw new Error('Du är inte inloggad.'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || (r.status === 413 ? 'Filen är för stor.' : 'Något gick fel.'));
+    return j;
+  }
+  function toast(msg, bad) {
+    const t = document.createElement('div');
+    t.className = 'toast' + (bad ? ' bad' : '');
+    t.textContent = msg;
+    $('#toast').appendChild(t);
+    setTimeout(() => t.remove(), 3800);
+  }
+  function modal(title, body, wide) {
+    const root = $('#modal-root');
+    root.innerHTML = `<div class="overlay"><div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true"><div class="modal-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="Stäng">✕</button></div><div class="modal-body">${body}</div></div></div>`;
+    const close = () => { root.innerHTML = ''; };
+    $('[data-close]', root).onclick = close;
+    $('.overlay', root).addEventListener('mousedown', (e) => { if (e.target.classList.contains('overlay')) close(); });
+    return { el: $('.modal-body', root), close };
+  }
+  const guard = (btn, fn) => async (...a) => { btn && (btn.disabled = true); try { await fn(...a); } catch (e) { toast(e.message, true); } finally { btn && (btn.disabled = false); } };
+
+  /* ---------- Bildfält ---------- */
+  const imageField = (name, val, label) => `
+    <div class="field imgf"><label>${label}</label><div class="imgf-row">
+      <div class="imgf-prev">${val ? `<img src="${esc(val)}" alt="">` : '<span>Ingen bild</span>'}</div>
+      <div><input type="hidden" name="${name}" value="${esc(val || '')}">
+        <label class="btn btn-sm">Välj bild<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label>
+        <button type="button" class="btn btn-sm" data-rm>Ta bort</button><div class="hint">JPG, PNG, WEBP eller GIF · stora bilder förminskas automatiskt</div></div>
+    </div></div>`;
+  function bindImages(root) {
+    $$('.imgf', root).forEach((f) => {
+      const inp = $('input[type=hidden]', f), file = $('input[type=file]', f), prev = $('.imgf-prev', f);
+      const set = (u) => { inp.value = u; prev.innerHTML = u ? `<img src="${esc(u)}" alt="">` : '<span>Ingen bild</span>'; };
+      file.onchange = async () => {
+        if (!file.files[0]) return;
+        try { set(await uploadFile(file.files[0])); toast('Bilden laddades upp.'); }
+        catch (e) { toast(e.message, true); }
+        file.value = '';
+      };
+      $('[data-rm]', f).onclick = () => set('');
+    });
+  }
+  // Förminskar stora bilder i webbläsaren (max 1800 px) så att de laddas upp snabbt och får plats i databasen
+  async function prepImage(file) {
+    if (file.type === 'image/gif' && file.size < 3e6) return file;
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+      if (k === 1 && file.size < 1.2e6) return file;
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const ctx = c.getContext('2d');
+      const png = file.type === 'image/png' && file.size < 1.5e6;
+      if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      const type = png ? 'image/png' : 'image/jpeg';
+      const blob = await new Promise((r) => c.toBlob(r, type, 0.86));
+      return blob ? new File([blob], png ? 'bild.png' : 'bild.jpg', { type }) : file;
+    } catch { return file; }
+  }
+  async function uploadFile(file) {
+    const f = await prepImage(file);
+    if (f.size > 3.4 * 1024 * 1024) throw new Error('Bilden är för stor. Välj en mindre bild.');
+    const fd = new FormData(); fd.append('image', f);
+    return (await api('/api/admin/upload', 'POST', fd)).url;
+  }
+
+  /* ---------- Vyer ---------- */
+  const routes = {};
+
+  routes.dashboard = async () => {
+    const s = await api('/api/admin/stats');
+    const stat = (n, l, h) => `<a class="stat" href="${h}"><b>${n}</b><span>${l}</span></a>`;
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Översikt</h1><p class="muted">Välkommen tillbaka, ${esc(me.name)}.</p></div><a class="btn btn-primary" href="#editor/new">+ Ny nyhet</a></div>
+      <div class="stats">${stat(s.published, 'Publicerade nyheter', '#posts')}${stat(s.drafts, 'Utkast', '#posts')}${stat(s.members, 'I styrelsen', '#board')}${stat(s.unread, 'Olästa meddelanden', '#messages')}${stat(s.users, 'Inloggningar', '#users')}</div>
+      <div class="grid2">
+        <section class="card"><h2>Senast ändrade nyheter</h2>
+          ${s.recent.length ? `<table><tbody>${s.recent.map((p) => `<tr><td><a href="#editor/${p._id}"><strong>${esc(p.title)}</strong></a></td><td>${badge(p)}</td><td class="muted small">${fmt(p.publishedAt)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Inga nyheter ännu.</p>'}
+        </section>
+        <section class="card"><h2>Snabbval</h2><div style="display:grid;gap:10px;margin-top:12px">
+          <a class="btn" href="#editor/new">✎ Skriv en nyhet</a><a class="btn" href="#board">☺ Redigera styrelsen</a>
+          <a class="btn" href="#settings">⚙ Länk till medlemsregistrering</a><a class="btn" href="#users">⚿ Hantera inloggningar</a><a class="btn" href="/" target="_blank" rel="noopener">↗ Visa webbplatsen</a></div></section>
+      </div>`;
+  };
+
+  const badge = (p) => p.status === 'published' ? (new Date(p.publishedAt) > new Date() ? '<span class="badge sched">Schemalagd</span>' : '<span class="badge pub">Publicerad</span>') : '<span class="badge draft">Utkast</span>';
+
+  routes.posts = async () => {
+    const posts = await api('/api/admin/posts');
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Nyheter</h1><p class="muted">Skapa, redigera och publicera nyheter.</p></div><a class="btn btn-primary" href="#editor/new">+ Ny nyhet</a></div>
+      <section class="card">${posts.length ? `<table><thead><tr><th>Rubrik</th><th>Kategori</th><th>Status</th><th>Datum</th><th></th></tr></thead><tbody>
+      ${posts.map((p) => `<tr data-id="${p._id}" data-status="${p.status}"><td><a href="#editor/${p._id}"><strong>${esc(p.title)}</strong></a></td><td>${esc(p.category)}</td><td>${badge(p)}</td><td class="muted small">${fmt(p.publishedAt)}</td>
+        <td><div class="actions">${p.status === 'published' ? `<a class="btn btn-sm" href="/nyheter/${esc(p.slug)}" target="_blank" rel="noopener">Visa</a>` : ''}
+        <a class="btn btn-sm" href="#editor/${p._id}">Redigera</a>
+        <button class="btn btn-sm" data-toggle>${p.status === 'published' ? 'Avpublicera' : 'Publicera'}</button>
+        <button class="btn btn-sm btn-danger" data-del>Radera</button></div></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Inga nyheter ännu. Skapa din första!</p>'}</section>`;
+    view.onclick = async (e) => {
+      const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+      const id = tr.dataset.id;
+      try {
+        if (e.target.closest('[data-toggle]')) { await api(`/api/admin/posts/${id}/status`, 'PATCH', { status: tr.dataset.status === 'published' ? 'draft' : 'published' }); toast('Status uppdaterad.'); routes.posts(); }
+        if (e.target.closest('[data-del]') && confirm('Radera nyheten permanent?')) { await api('/api/admin/posts/' + id, 'DELETE'); toast('Nyheten raderades.'); routes.posts(); }
+      } catch (er) { toast(er.message, true); }
+    };
+  };
+
+  routes.editor = async (id) => {
+    const isNew = !id || id === 'new';
+    const p = isNew ? { title: '', summary: '', content: '', image: '', category: 'Nyheter', status: 'draft', publishedAt: new Date().toISOString() } : await api('/api/admin/posts/' + id);
+    const known = await api('/api/posts?limit=1').then((d) => d.categories).catch(() => []);
+    const cats = [...new Set(['Nyheter', 'Evenemang', 'Elevinflytande', 'Information', ...known, p.category])];
+    view.onclick = null;
+    view.innerHTML = `
+      <div class="page-head"><div><h1>${isNew ? 'Ny nyhet' : 'Redigera nyhet'}</h1></div><a class="btn" href="#posts">← Tillbaka</a></div>
+      <form id="pf" class="card" novalidate>
+        <div class="field"><label>Rubrik</label><input name="title" maxlength="200" required value="${esc(p.title)}"></div>
+        <div class="field"><label>Sammanfattning</label><textarea name="summary" maxlength="500">${esc(p.summary)}</textarea><div class="hint">Visas på startsidan och i nyhetslistan.</div></div>
+        <div class="row2">
+          <div class="field"><label>Kategori</label><input name="category" list="cats" maxlength="50" value="${esc(p.category)}"><datalist id="cats">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>
+          <div class="field"><label>Publiceringsdatum</label><input type="datetime-local" name="publishedAt" value="${toLocal(p.publishedAt)}"><div class="hint">Datum i framtiden = schemalagd publicering.</div></div>
+        </div>
+        <div class="row2"><div class="field"><label>Status</label><select name="status"><option value="draft" ${p.status === 'draft' ? 'selected' : ''}>Utkast</option><option value="published" ${p.status === 'published' ? 'selected' : ''}>Publicerad</option></select></div><div></div></div>
+        ${imageField('image', p.image, 'Omslagsbild')}
+        <div class="field"><label>Artikelinnehåll</label>
+          <div class="toolbar" id="tb">
+            <button type="button" data-c="bold" title="Fet"><b>B</b></button><button type="button" data-c="italic" title="Kursiv"><em>I</em></button><button type="button" data-c="underline" title="Understruken"><u>U</u></button><i></i>
+            <button type="button" data-b="h2">Rubrik</button><button type="button" data-b="h3">Underrubrik</button><button type="button" data-b="p">Text</button><i></i>
+            <button type="button" data-c="insertUnorderedList">• Lista</button><button type="button" data-c="insertOrderedList">1. Lista</button><button type="button" data-b="blockquote">❝ Citat</button><i></i>
+            <button type="button" data-link>🔗 Länk</button><button type="button" data-img>🖼 Bild</button><button type="button" data-c="insertHorizontalRule">―</button><button type="button" data-c="removeFormat">Rensa</button>
+            <input type="file" id="ed-img" accept="image/*" hidden>
+          </div>
+          <div class="editor" id="content" contenteditable="true">${p.content}</div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn" data-save="draft">Spara utkast</button>
+          <button type="button" class="btn btn-ok" data-save="published">${p.status === 'published' ? 'Spara & publicerad' : 'Publicera'}</button>
+          <button type="button" class="btn" id="preview">👁 Förhandsgranska</button>
+        </div>
+      </form>`;
+    const form = $('#pf'), ed = $('#content');
+    bindImages(form);
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+    ed.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); });
+    $('#tb').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+    $('#tb').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      ed.focus();
+      if (b.dataset.c) document.execCommand(b.dataset.c);
+      else if (b.dataset.b) document.execCommand('formatBlock', false, b.dataset.b);
+      else if ('link' in b.dataset) { const u = prompt('Länkadress (https://…):'); if (u && /^(https?:\/\/|mailto:|\/)/i.test(u)) document.execCommand('createLink', false, u); else if (u) toast('Ogiltig länk.', true); }
+      else if ('img' in b.dataset) $('#ed-img').click();
+    });
+    $('#ed-img').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const url = await uploadFile(f); ed.focus(); document.execCommand('insertImage', false, url); } catch (er) { toast(er.message, true); }
+      e.target.value = '';
+    };
+    const collect = (status) => ({
+      title: form.title.value.trim(), summary: form.summary.value.trim(), category: form.category.value.trim(),
+      publishedAt: form.publishedAt.value ? new Date(form.publishedAt.value).toISOString() : new Date().toISOString(),
+      status: status || form.status.value, image: form.image.value, content: ed.innerHTML,
+    });
+    $$('[data-save]', form).forEach((b) => b.onclick = guard(b, async () => {
+      const d = collect(b.dataset.save);
+      if (!d.title) throw new Error('Rubrik krävs.');
+      if (isNew) await api('/api/admin/posts', 'POST', d); else await api('/api/admin/posts/' + id, 'PUT', d);
+      toast(d.status === 'published' ? 'Nyheten är sparad och publicerad.' : 'Utkastet är sparat.');
+      location.hash = '#posts';
+    }));
+    $('#preview').onclick = () => {
+      const d = collect();
+      modal('Förhandsgranskning', `<article class="preview">${d.image ? `<img class="pv-img" src="${esc(d.image)}" alt="">` : ''}
+        <p class="muted small">${esc(d.category)} · ${new Date(d.publishedAt).toLocaleDateString('sv-SE', { dateStyle: 'long' })}</p>
+        <h1>${esc(d.title || 'Rubrik saknas')}</h1><p class="lead">${esc(d.summary)}</p><div class="body">${d.content}</div></article>`, true);
+    };
+  };
+
+  routes.board = async () => {
+    const list = await api('/api/admin/members');
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Styrelsen</h1><p class="muted">Ändringar syns direkt på webbplatsen.</p></div><button class="btn btn-primary" id="add">+ Lägg till person</button></div>
+      ${list.map((m, i) => `<div class="card member" data-id="${m._id}">
+        <img src="${esc(m.image || '/images/placeholder-person.svg')}" alt="">
+        <div><strong>${esc(m.name)}</strong><div class="muted">${esc(m.role)}</div><div class="muted small">${esc(m.email || 'E-postadress saknas')}</div></div>
+        <div class="actions"><button class="icon-btn" data-up ${i === 0 ? 'disabled' : ''} aria-label="Flytta upp">↑</button><button class="icon-btn" data-down ${i === list.length - 1 ? 'disabled' : ''} aria-label="Flytta ned">↓</button>
+        <button class="btn btn-sm" data-edit>Redigera</button><button class="btn btn-sm btn-danger" data-del>Ta bort</button></div></div>`).join('') || '<div class="card muted">Inga personer ännu.</div>'}`;
+    const form = (m = {}) => `<form id="mf" novalidate>
+      <div class="field"><label>Namn</label><input name="name" required maxlength="120" value="${esc(m.name || '')}"></div>
+      <div class="field"><label>Befattning</label><input name="role" required maxlength="120" value="${esc(m.role || '')}"></div>
+      <div class="field"><label>E-postadress</label><input name="email" type="email" value="${esc(m.email || '')}"><div class="hint">Lämna tomt om e-postadress saknas.</div></div>
+      ${imageField('image', m.image, 'Profilbild')}
+      <button class="btn btn-primary" type="submit">Spara</button></form>`;
+    const open = (m) => {
+      const md = modal(m ? 'Redigera person' : 'Lägg till person', form(m));
+      const f = $('#mf', md.el); bindImages(f);
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const b = $('button[type=submit]', f); b.disabled = true;
+        try {
+          const d = { name: f.name.value, role: f.role.value, email: f.email.value, image: f.image.value };
+          if (m) await api('/api/admin/members/' + m._id, 'PUT', d); else await api('/api/admin/members', 'POST', d);
+          md.close(); toast('Sparat.'); routes.board();
+        } catch (er) { toast(er.message, true); b.disabled = false; }
+      };
+    };
+    $('#add').onclick = () => open();
+    view.onclick = async (e) => {
+      const card = e.target.closest('.member'); if (!card) return;
+      const idx = list.findIndex((x) => x._id === card.dataset.id), m = list[idx];
+      try {
+        if (e.target.closest('[data-edit]')) open(m);
+        if (e.target.closest('[data-del]') && confirm(`Ta bort ${m.name} från styrelsen?`)) { await api('/api/admin/members/' + m._id, 'DELETE'); toast('Personen togs bort.'); routes.board(); }
+        const dir = e.target.closest('[data-up]') ? -1 : e.target.closest('[data-down]') ? 1 : 0;
+        if (dir) { const ids = list.map((x) => x._id); [ids[idx], ids[idx + dir]] = [ids[idx + dir], ids[idx]]; await api('/api/admin/members/reorder', 'PUT', { ids }); routes.board(); }
+      } catch (er) { toast(er.message, true); }
+    };
+  };
+
+  routes.users = async () => {
+    const users = await api('/api/admin/users');
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Inloggningar</h1><p class="muted">Här hanterar du alla som kan logga in i adminpanelen. Det går inte att registrera sig på inloggningssidan – nya inloggningar skapas bara här.</p></div><button class="btn btn-primary" id="add">+ Ny inloggning</button></div>
+      <section class="card"><table><thead><tr><th>Namn</th><th>E-post</th><th>Skapad</th><th></th></tr></thead><tbody>
+      ${users.map((u) => `<tr data-id="${u._id}"><td><strong>${esc(u.name)}</strong> ${u._id === me.id ? '<span class="badge pub">Du</span>' : ''}</td><td>${esc(u.email)}</td><td class="muted small">${fmt(u.createdAt)}</td>
+        <td><div class="actions"><button class="btn btn-sm" data-edit>Redigera</button>${u._id === me.id ? '' : '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>'}</div></td></tr>`).join('')}</tbody></table></section>`;
+    const open = (u) => {
+      const md = modal(u ? 'Redigera inloggning' : 'Ny inloggning', `<form id="uf" novalidate>
+        <div class="field"><label>Namn</label><input name="name" maxlength="100" value="${esc(u?.name || '')}"></div>
+        <div class="field"><label>E-post (användarnamn)</label><input name="email" type="email" required value="${esc(u?.email || '')}"></div>
+        <div class="field"><label>${u ? 'Nytt lösenord' : 'Lösenord'}</label><input name="password" type="password" autocomplete="new-password" ${u ? '' : 'required'}><div class="hint">${u ? 'Lämna tomt för att behålla nuvarande lösenord. ' : ''}Minst 10 tecken. Lösenord lagras krypterat i databasen.</div></div>
+        <button class="btn btn-primary" type="submit">Spara</button></form>`);
+      const f = $('#uf', md.el);
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const b = $('button[type=submit]', f); b.disabled = true;
+        try {
+          const d = { name: f.name.value, email: f.email.value }; if (f.password.value) d.password = f.password.value;
+          if (u) await api('/api/admin/users/' + u._id, 'PUT', d); else await api('/api/admin/users', 'POST', d);
+          md.close(); toast('Sparat.');
+          if (u && u._id === me.id) await loadMe();
+          routes.users();
+        } catch (er) { toast(er.message, true); b.disabled = false; }
+      };
+    };
+    $('#add').onclick = () => open();
+    view.onclick = async (e) => {
+      const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+      const u = users.find((x) => x._id === tr.dataset.id);
+      try {
+        if (e.target.closest('[data-edit]')) open(u);
+        if (e.target.closest('[data-del]') && confirm(`Ta bort inloggningen för ${u.email}?`)) { await api('/api/admin/users/' + u._id, 'DELETE'); toast('Inloggningen togs bort.'); routes.users(); }
+      } catch (er) { toast(er.message, true); }
+    };
+  };
+
+  routes.settings = async () => {
+    const s = await api('/api/admin/settings');
+    let hero = [...(s.heroImages || [])];
+    view.onclick = null;
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Inställningar</h1><p class="muted">Texter, länkar och bilder som används på webbplatsen.</p></div></div>
+      <form id="sf" novalidate>
+        <section class="card"><h2>Medlemsregistrering</h2>
+          <div class="field"><label>Länk till eBas (knappen “BLI MEDLEM HÄR”)</label><input name="memberLink" type="url" required value="${esc(s.memberLink)}"></div></section>
+        <section class="card"><h2>Startsidans hero</h2>
+          <div class="field"><label>Rubrik</label><input name="heroTitle" maxlength="200" value="${esc(s.heroTitle)}"></div>
+          <div class="field"><label>Underrubrik</label><textarea name="heroSubtitle">${esc(s.heroSubtitle)}</textarea></div>
+          <div class="field"><label>Bildspel (bilder från skolaktiviteter)</label><div class="hero-imgs" id="hero-imgs"></div>
+            <p class="hint">Ladda upp liggande bilder (helst minst 1600 px breda). Utan bilder visas elevkårens emblem.</p>
+            <label class="btn btn-sm">+ Lägg till bild<input type="file" id="hero-up" accept="image/*" hidden></label></div></section>
+        <section class="card"><h2>Om elevkåren</h2><div class="field"><label>Presentationstext</label><textarea name="aboutText" style="min-height:120px">${esc(s.aboutText)}</textarea></div></section>
+        <section class="card"><h2>Kontaktuppgifter</h2>
+          <div class="row2"><div class="field"><label>E-post</label><input name="contactEmail" type="email" value="${esc(s.contactEmail)}"></div><div class="field"><label>Telefon</label><input name="phone" value="${esc(s.phone)}"></div></div>
+          <div class="field"><label>Adress</label><input name="address" value="${esc(s.address)}"></div>
+          <div class="row2"><div class="field"><label>Instagram (länk)</label><input name="instagram" type="url" placeholder="https://instagram.com/…" value="${esc(s.instagram)}"></div><div class="field"><label>Facebook (länk)</label><input name="facebook" type="url" value="${esc(s.facebook)}"></div></div>
+          <div class="field"><label>TikTok (länk)</label><input name="tiktok" type="url" value="${esc(s.tiktok)}"></div></section>
+        <button class="btn btn-primary" type="submit">Spara inställningar</button>
+      </form>`;
+    const drawHero = () => {
+      $('#hero-imgs').innerHTML = hero.map((u, i) => `<figure><img src="${esc(u)}" alt=""><button type="button" class="icon-btn" data-i="${i}" aria-label="Ta bort">✕</button></figure>`).join('') || '<span class="muted small">Inga bilder</span>';
+    };
+    drawHero();
+    $('#hero-imgs').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) { hero.splice(+b.dataset.i, 1); drawHero(); } };
+    $('#hero-up').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { hero.push(await uploadFile(f)); drawHero(); toast('Bilden laddades upp – glöm inte att spara.'); } catch (er) { toast(er.message, true); }
+      e.target.value = '';
+    };
+    const f = $('#sf');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const b = $('button[type=submit]', f); b.disabled = true;
+      try {
+        const d = {}; ['memberLink', 'heroTitle', 'heroSubtitle', 'aboutText', 'contactEmail', 'phone', 'address', 'instagram', 'facebook', 'tiktok'].forEach((k) => d[k] = f[k].value);
+        d.heroImages = hero;
+        await api('/api/admin/settings', 'PUT', d); toast('Inställningarna är sparade.');
+      } catch (er) { toast(er.message, true); }
+      b.disabled = false;
+    };
+  };
+
+  routes.messages = async () => {
+    const msgs = await api('/api/admin/messages');
+    view.innerHTML = `<div class="page-head"><div><h1>Meddelanden</h1><p class="muted">Meddelanden som skickats via kontaktformuläret.</p></div></div>
+      <section class="card">${msgs.length ? msgs.map((m) => `<div class="msg ${m.read ? '' : 'unread'}" data-id="${m._id}">
+        <div><strong>${esc(m.name)}</strong> · <a href="mailto:${esc(m.email)}">${esc(m.email)}</a> <span class="muted small">· ${fmt(m.createdAt)}</span></div>
+        ${m.subject ? `<div><em>${esc(m.subject)}</em></div>` : ''}<p>${esc(m.message)}</p>
+        <div class="actions" style="justify-content:flex-start"><a class="btn btn-sm" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: ' + (m.subject || 'Ditt meddelande'))}">Svara</a>
+        <button class="btn btn-sm" data-read="${m.read ? 0 : 1}">${m.read ? 'Markera som oläst' : 'Markera som läst'}</button><button class="btn btn-sm btn-danger" data-del>Radera</button></div></div>`).join('') : '<p class="muted">Inga meddelanden.</p>'}</section>`;
+    view.onclick = async (e) => {
+      const el = e.target.closest('.msg'); if (!el) return;
+      try {
+        const r = e.target.closest('[data-read]');
+        if (r) { await api('/api/admin/messages/' + el.dataset.id, 'PATCH', { read: r.dataset.read === '1' }); routes.messages(); badgeUpdate(); }
+        if (e.target.closest('[data-del]') && confirm('Radera meddelandet?')) { await api('/api/admin/messages/' + el.dataset.id, 'DELETE'); routes.messages(); badgeUpdate(); }
+      } catch (er) { toast(er.message, true); }
+    };
+  };
+
+  /* ---------- Router ---------- */
+  async function badgeUpdate() {
+    try { const s = await api('/api/admin/stats'); const b = $('#badge'); b.hidden = !s.unread; b.textContent = s.unread; } catch {}
+  }
+  async function router() {
+    const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
+    $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === (name === 'editor' ? 'posts' : name)));
+    $('#side').classList.remove('open');
+    view.onclick = null;
+    view.innerHTML = '<p class="muted">Laddar…</p>';
+    try { await (routes[name] || routes.dashboard)(arg); }
+    catch (e) { view.innerHTML = `<div class="card"><strong>${esc(e.message)}</strong></div>`; }
+    window.scrollTo(0, 0);
+    badgeUpdate();
+  }
+  async function loadMe() {
+    me = await api('/api/auth/me');
+    $('#me').textContent = me.email;
+    document.body.classList.add('ready');
+  }
+  $('#logout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); location.href = '/login.html'; };
+  $('#menu-btn').onclick = () => $('#side').classList.toggle('open');
+  addEventListener('hashchange', router);
+  loadMe().then(router).catch((e) => { document.body.classList.add('ready'); view.innerHTML = `<div class="card"><strong>${esc(e.message)}</strong><p class="muted">Försök ladda om sidan.</p></div>`; });
+})();

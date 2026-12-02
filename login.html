@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Logga in – Elevkåren</title>
+<link rel="icon" type="image/png" href="/images/logo-64.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,700;1,500&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+.login{min-height:100svh;display:grid;grid-template-columns:1.05fr 1fr}
+.login-art{position:relative;background:var(--navy);color:var(--cream);display:flex;flex-direction:column;justify-content:space-between;padding:44px clamp(28px,5vw,70px);overflow:hidden}
+.login-art::before{content:"";position:absolute;width:140%;aspect-ratio:1;border-radius:50%;background:var(--wine);left:-30%;top:50%;transform:translateY(-50%)}
+.login-art::after{content:"";position:absolute;width:150%;aspect-ratio:1;border-radius:50%;border:1px solid rgba(243,238,228,.25);left:-35%;top:50%;transform:translateY(-50%)}
+.login-art>*{position:relative;z-index:1}
+.login-art .home{display:inline-flex;gap:10px;align-items:center;text-decoration:none;font:600 .78rem/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;opacity:.85}
+.login-art .home:hover{opacity:1}
+.login-art .emb{width:min(340px,60%);border-radius:50%;margin:auto;box-shadow:0 40px 80px rgba(0,0,0,.5);animation:float 9s ease-in-out infinite}
+.login-art h2{font-size:clamp(2rem,3.4vw,3.2rem);max-width:12em;margin:0}
+.login-art h2 em{font-style:italic;font-weight:500;opacity:.85}
+.login-form{display:grid;place-items:center;padding:40px 28px;background:var(--paper)}
+.login-card{width:min(420px,100%);animation:rise .9s var(--ease) both}
+.login-card .eyebrow{color:var(--wine-2);margin-bottom:14px}
+.login-card h1{font-size:clamp(2.4rem,4vw,3.4rem);margin-bottom:8px}
+.login-card .sub{color:var(--muted);margin-bottom:32px}
+.pw{position:relative}.pw input{padding-right:78px}
+.pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font:600 .72rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--wine-2);cursor:pointer;padding:10px}
+.login-card .btn{width:100%;margin-top:6px}
+.login-card .note{margin-top:26px;font-size:.85rem;color:var(--muted);text-align:center}
+@media(max-width:860px){.login{grid-template-columns:1fr}.login-art{min-height:300px;padding:28px}.login-art .emb{width:140px;margin:10px auto}.login-art h2{display:none}}
+</style>
+</head>
+<body>
+<main class="login">
+  <section class="login-art">
+    <a class="home" href="/">← Till webbplatsen</a>
+    <img class="emb" src="/images/logo-640.png" alt="Elevkårens emblem">
+    <h2>Välkommen tillbaka. <em>Elevernas röst börjar här.</em></h2>
+  </section>
+  <section class="login-form">
+    <div class="login-card">
+      <span class="eyebrow">Adminpanel</span>
+      <h1>Logga in</h1>
+      <p class="sub">Endast för elevkårens administratörer.</p>
+      <form class="form" id="login-form" novalidate>
+        <div class="field"><label for="email">E-post</label><input id="email" name="email" type="email" autocomplete="username" required autofocus></div>
+        <div class="field"><label for="password">Lösenord</label><div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" id="toggle-pw">Visa</button></div></div>
+        <div id="err" class="notice" role="alert" hidden></div>
+        <button class="btn btn-wine btn-xl" type="submit">Logga in</button>
+      </form>
+      <p class="note">Inloggningsuppgifter hanteras av administratörer i adminpanelen.</p>
+    </div>
+  </section>
+</main>
+<script src="/js/login.js" defer></script>
+</body>
+</html>
