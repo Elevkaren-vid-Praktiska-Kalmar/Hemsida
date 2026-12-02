@@ -79,6 +79,12 @@ CommonJS dependencies into the Worker. Avoid loading the local app through
 `createRequire(import.meta.url)`, because Wrangler's Worker bundler cannot resolve that
 runtime-only module lookup in this deployment.
 
+The repository pins `iconv-lite` to `0.7.3` through npm `overrides`. The transitive
+version normally selected by Express' body-parser stack can cause Wrangler to bundle
+iconv-lite's browser-disabled stream adapter and fail at startup with
+`require_streams(...) is not a function`. Both GitHub Actions workflows assert the
+installed version before running the build or deploy.
+
 ## Deploy the staging Worker
 
 After the PR is merged and all five GitHub Actions secrets are configured:
