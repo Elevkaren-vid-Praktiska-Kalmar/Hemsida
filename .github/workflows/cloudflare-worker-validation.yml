@@ -23,8 +23,10 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Check Worker syntax
-        run: node --check worker.mjs
+      - name: Check Worker syntax and Wrangler configs
+        run: |
+          node --check worker.mjs
+          node -e "for (const file of ['wrangler.jsonc', 'wrangler.production.jsonc']) JSON.parse(require('node:fs').readFileSync(file, 'utf8'))"
 
-      - name: Bundle Worker without deploying
+      - name: Bundle preview and production configs without deploying
         run: npm run check:worker
