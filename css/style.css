@@ -543,19 +543,19 @@ body::after{
   z-index:999;
   top:0;
   bottom:0;
-  width:34px;
+  width:27px;
   box-sizing:border-box;
   display:flex;
   align-items:center;
   justify-content:center;
-  padding:20px 0;
+  padding:18px 0;
   overflow:hidden;
   background-color:#171717;
-  background-image:repeating-linear-gradient(45deg,#171717 0 11px,#f5c400 11px 22px);
-  background-size:31.1127px 31.1127px;
+  background-image:repeating-linear-gradient(45deg,#171717 0 10px,#f5c400 10px 20px);
+  background-size:28.2843px 28.2843px;
   color:#fff;
-  font:800 9px/1.5 var(--sans);
-  letter-spacing:.105em;
+  font:800 8px/1.45 var(--sans);
+  letter-spacing:.085em;
   text-align:center;
   text-shadow:0 1px 3px rgba(0,0,0,.95);
   writing-mode:vertical-rl;
@@ -564,29 +564,29 @@ body::after{
   overflow-wrap:normal;
   pointer-events:none;
   user-select:none;
-  box-shadow:0 0 16px rgba(0,0,0,.2),inset 0 0 0 1px rgba(255,255,255,.22);
-  animation:early-access-stripe 18s linear infinite;
+  box-shadow:0 0 12px rgba(0,0,0,.18),inset 0 0 0 1px rgba(255,255,255,.2);
+  animation:early-access-stripe 14s linear infinite;
   will-change:background-position;
 }
 body::before{
   left:0;
   transform:rotate(180deg);
-  animation-delay:-7s;
+  animation-delay:-5.5s;
 }
 body::after{
   right:0;
-  animation-delay:-13s;
+  animation-delay:-10s;
 }
 @keyframes early-access-stripe{
   from{background-position:0 0}
-  to{background-position:31.1127px 31.1127px}
+  to{background-position:28.2843px 28.2843px}
 }
 @media(max-width:620px){
   body::before,body::after{
-    width:23px;
-    padding:14px 0;
-    font-size:7px;
-    letter-spacing:.065em;
+    width:18px;
+    padding:12px 0;
+    font-size:6px;
+    letter-spacing:.055em;
   }
 }
 @media(prefers-reduced-motion:reduce){
