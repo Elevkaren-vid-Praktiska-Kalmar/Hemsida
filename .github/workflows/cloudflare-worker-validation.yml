@@ -35,6 +35,8 @@ jobs:
         run: |
           npm run build
           test -f dist/index.html
+          test -f dist/_headers
+          test -f dist/_redirects
           test -f dist/admin/admin.js
           test ! -f dist/server.js
           test ! -f dist/package.json
