@@ -48,7 +48,13 @@ router.get(
   h(async (req, res) => {
     const user = await getUser(req);
     if (!user) return res.status(401).json({ error: 'Inte inloggad' });
-    res.json({ id: user._id, name: user.name, email: user.email });
+    res.json({
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role || 'custom',
+      permissions: user.permissions || {},
+    });
   })
 );
 
