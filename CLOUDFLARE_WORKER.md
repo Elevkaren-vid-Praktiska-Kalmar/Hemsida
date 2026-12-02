@@ -6,6 +6,18 @@ The static website stays on Cloudflare Pages. This Worker handles the existing s
 The Worker forwards API requests to one Durable Object. The Express application and Mongoose
 connection run there, allowing the MongoDB connection to be reused between requests.
 
+## Cloudflare Pages build
+
+Configure the Pages project with:
+
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Root directory: `/`
+
+The build copies only the public HTML, CSS, JavaScript, images and admin interface into
+`dist/`. Server files, package metadata and environment values are not copied to the
+published site.
+
 ## Deploy a test version first
 
 Use Node.js 20.19 or newer. From the repository root:
