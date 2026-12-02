@@ -49,6 +49,13 @@ test('production Custom Domains cover apex and www for the full site', () => {
   ]);
 });
 
+test('Worker uses static local imports so Wrangler can bundle the application', () => {
+  const source = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
+  assert.match(source, /import createApp from ["']\.\/app\.js["']/);
+  assert.match(source, /import isApiRequest from ["']\.\/utils\/is-api-request\.js["']/);
+  assert.doesNotMatch(source, /createRequire|require\(["']\.\/app\.js/);
+});
+
 test('Worker dispatches API requests to the Durable Object and other paths to assets', () => {
   const source = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
   assert.match(source, /isApiRequest\(pathname\)/);

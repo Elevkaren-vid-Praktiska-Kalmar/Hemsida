@@ -73,6 +73,12 @@ prints the values. The temporary file is not committed to the repository. With
 `nodejs_compat` and this Worker's compatibility date, configured Worker variables and
 secrets are available to the existing Node.js application through `process.env`.
 
+The Worker entry point uses static ESM imports for the local CommonJS application and
+API-path helper. Wrangler can then discover and bundle those files and their literal
+CommonJS dependencies into the Worker. Avoid loading the local app through
+`createRequire(import.meta.url)`, because Wrangler's Worker bundler cannot resolve that
+runtime-only module lookup in this deployment.
+
 ## Deploy the staging Worker
 
 After the PR is merged and all five GitHub Actions secrets are configured:
