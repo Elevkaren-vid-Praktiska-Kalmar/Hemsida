@@ -97,12 +97,16 @@ that verification.
 
 Only do this after staging passes. Keep the Pages project as a rollback option.
 
-1. Record the current Pages custom domains and DNS records for
-   `praktiskaelevkaren.se` and `www.praktiskaelevkaren.se`.
-2. Change the Workers Builds deploy command to `npm run deploy:worker:production`.
-3. Remove the Pages custom-domain assignment and its existing CNAME DNS record for each
-   hostname that will move. Cloudflare cannot create a Worker Custom Domain on a hostname
-   that still has an existing CNAME record.
+1. Record the current Pages custom domains and the exact DNS records used by
+   Pages for `praktiskaelevkaren.se` and `www.praktiskaelevkaren.se`.
+2. In DNS, remove only the existing Pages website record(s) for the hostname(s) being
+   migrated, then remove those hostname assignments from the Pages project. Do not
+   delete or change mail-related MX, SPF, DKIM, or domain-verification TXT records.
+   Cloudflare cannot create a Worker Custom Domain on a hostname that still has an
+   existing CNAME record.
+3. After the Pages CNAME record(s) are gone, change the Workers Builds deploy command to
+   `npm run deploy:worker:production`. Do not trigger a production build before this
+   point.
 4. Deploy the production configuration with:
 
    ```sh
@@ -111,7 +115,8 @@ Only do this after staging passes. Keep the Pages project as a rollback option.
 
    The production config creates Worker Custom Domains for the apex and `www`
    hostnames. Cloudflare creates the DNS records and certificates for those hostnames.
-5. Verify the homepage and `/api/health` on both hostnames.
+5. Verify the homepage and `/api/health` on both hostnames, and confirm email DNS records
+   are still present.
 
 There can be a short interruption while a Pages custom domain is detached and the Worker
 Custom Domain is created. Keep the Pages project and its latest successful deployment
