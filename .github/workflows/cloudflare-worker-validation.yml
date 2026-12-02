@@ -3,7 +3,7 @@ name: Cloudflare Worker validation
 on:
   push:
     branches:
-      - cloudflare-migration
+      - main
   pull_request:
     branches:
       - main
@@ -28,20 +28,23 @@ jobs:
           node --check worker.mjs
           node -e "for (const file of ['wrangler.jsonc', 'wrangler.production.jsonc']) JSON.parse(require('node:fs').readFileSync(file, 'utf8'))"
 
-      - name: Run admin permission tests
+      - name: Run application tests
         run: npm test
 
-      - name: Build and verify the static Pages output
+      - name: Build and verify the static asset output
         run: |
           npm run build
           test -f dist/index.html
+          test -f dist/404.html
           test -f dist/_headers
           test -f dist/_redirects
+          test -f dist/js/app.js
           test -f dist/admin/admin.js
           test ! -f dist/server.js
+          test ! -f dist/app.js
           test ! -f dist/package.json
-          test ! -e netlify.toml
-          test ! -e netlify/functions/api.js
+          test ! -d dist/config
+          test ! -d dist/routes
 
       - name: Check application JavaScript syntax
         run: |
@@ -51,9 +54,10 @@ jobs:
           node --check middleware/auth.js
           node --check config/seed.js
           node --check scripts/reset-admin.js
+          node --check scripts/build-assets.js
           node --check utils/permissions.js
+          node --check utils/is-api-request.js
           node --check admin/admin.js
-          node --check scripts/build-pages.js
 
       - name: Bundle preview and production configs without deploying
         run: npm run check:worker

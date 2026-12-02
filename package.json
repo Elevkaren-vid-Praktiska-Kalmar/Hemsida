@@ -7,7 +7,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "reset-admin": "node scripts/reset-admin.js",
-    "build": "node scripts/build-pages.js",
+    "build": "node scripts/build-assets.js",
     "deploy:worker": "npx --yes wrangler@latest deploy --config wrangler.jsonc",
     "deploy:worker:production": "npx --yes wrangler@latest deploy --config wrangler.production.jsonc",
     "check:worker": "npx --yes wrangler@latest deploy --dry-run --config wrangler.jsonc && npx --yes wrangler@latest deploy --dry-run --config wrangler.production.jsonc",

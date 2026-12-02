@@ -1,9 +1,10 @@
-// Bygger mappen "dist" med enbart publika filer så att server.js, miljövariabler m.m. aldrig publiceras.
-const fs = require('fs');
-const path = require('path');
+// Build the public-only asset directory used by Cloudflare Workers Static Assets.
+const fs = require('node:fs');
+const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const dist = path.join(root, 'dist');
+
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
 
@@ -12,7 +13,9 @@ for (const file of fs.readdirSync(root)) {
     fs.copyFileSync(path.join(root, file), path.join(dist, file));
   }
 }
+
 for (const directory of ['css', 'js', 'images', 'admin']) {
   fs.cpSync(path.join(root, directory), path.join(dist, directory), { recursive: true });
 }
-console.log('✔ dist/ byggd för Cloudflare Pages');
+
+console.log('✔ dist/ built for Cloudflare Workers Static Assets');
