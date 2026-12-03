@@ -147,3 +147,8 @@ test('admin board reads the public board endpoint while writes remain permission
   assert.match(board, /api\('\/api\/admin\/members\/' \+ m\._id, 'PUT'/);
   assert.match(board, /api\('\/api\/admin\/members\/' \+ m\._id, 'DELETE'/);
 });
+
+test('MongoDB connects to Webbplats by default instead of the MongoDB test database', () => {
+  const source = fs.readFileSync(path.join(root, 'config/db.js'), 'utf8');
+  assert.match(source, /dbName: process\.env\.MONGODB_DATABASE \|\| 'Webbplats'/);
+});
