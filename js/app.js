@@ -69,52 +69,6 @@
 
 
   /* ---------- Medlemsstatus och cookieval ---------- */
-  function showMembershipStatus() {
-    const currentPath = location.pathname.replace(/\\/+$/, '') || '/';
-    if (currentPath !== '/bli-medlem.html' || S.websiteRegistrationEnabled !== false || document.getElementById('membership-status-toast')) return;
-    const toast = document.createElement('aside');
-    toast.id = 'membership-status-toast';
-    toast.className = 'membership-status-toast';
-    toast.setAttribute('role', 'status');
-    toast.setAttribute('aria-live', 'polite');
-    toast.innerHTML = `
-      <div class="membership-status-toast__top"><span class="membership-status-toast__badge">MEDLEMSKAP</span><button type="button" class="membership-status-toast__close" aria-label="Stäng meddelandet">×</button></div>
-      <strong>Webbregistreringen är pausad</strong>
-      <p>Du kan fortfarande bli medlem genom att registrera dig direkt hos eBas.</p>
-      <a href="${esc(S.memberLink || 'https://ebas.sverigeselevkarer.se/blimedlem/praktiska')}" target="_blank" rel="noopener noreferrer">Gå till eBas <span aria-hidden="true">↗</span></a>
-      <div class="membership-status-toast__timer" aria-hidden="true"><span></span></div>`;
-    document.body.appendChild(toast);
-
-    const duration = 12000;
-    let remaining = duration;
-    let startedAt = performance.now();
-    let paused = false;
-    let timer = null;
-    const bar = toast.querySelector('.membership-status-toast__timer span');
-    const close = () => {
-      if (timer) clearInterval(timer);
-      toast.classList.add('is-leaving');
-      setTimeout(() => toast.remove(), 350);
-    };
-    const tick = () => {
-      if (paused) return;
-      remaining -= performance.now() - startedAt;
-      startedAt = performance.now();
-      bar.style.transform = `scaleX(${Math.max(0, remaining / duration)})`;
-      if (remaining <= 0) close();
-    };
-    const pause = () => { if (!paused) { tick(); paused = true; } };
-    const resume = () => { if (paused) { paused = false; startedAt = performance.now(); } };
-    toast.addEventListener('pointerenter', pause);
-    toast.addEventListener('pointerleave', resume);
-    toast.addEventListener('focusin', pause);
-    toast.addEventListener('focusout', (event) => {
-      if (!toast.contains(event.relatedTarget)) resume();
-    });
-    toast.querySelector('.membership-status-toast__close').addEventListener('click', close);
-    timer = setInterval(tick, 100);
-  }
-
   function cookie(name) {
     const match = document.cookie.split('; ').find((part) => part.startsWith(name + '='));
     return match ? decodeURIComponent(match.slice(name.length + 1)) : '';
@@ -448,7 +402,7 @@
   (async function init() {
     try { S = await api('/api/settings'); } catch {}
     buildChrome();
-    showMembershipStatus();
+
     initCookieConsent();
     initPrivacyRequestForm();
     const aboutEl = $('#about-text');
