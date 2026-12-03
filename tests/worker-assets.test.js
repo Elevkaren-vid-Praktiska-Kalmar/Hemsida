@@ -122,8 +122,8 @@ test('board add-person button is available before the members-list request compl
 
 test('Worker forwards API requests without upstream compression', () => {
   const source = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
-  assert.match(source, /headers\\.set\\(["']accept-encoding["'], ["']identity["']\\)/);
-  assert.match(source, /new Request\\(request, \\{ headers \\}\\)/);
+  assert.ok(source.includes('headers.set("accept-encoding", "identity")'));
+  assert.ok(source.includes("new Request(request, { headers })"));
 });
 
 test('admin API parser strips a UTF-8 BOM and reports safe response diagnostics', () => {
