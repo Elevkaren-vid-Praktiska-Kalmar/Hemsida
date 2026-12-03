@@ -40,9 +40,9 @@ const analyticsLimiter = rateLimit({
 function analyticsPath(value) {
   const raw = String(value || '').slice(0, 240);
   if (!raw.startsWith('/') || raw.startsWith('//')) return '';
-  const clean = raw.split(/[?#]/)[0].replace(/\\/{2,}/g, '/');
-  if (/^\\/(?:admin|api|login)(?:\\/|$)/i.test(clean)) return '';
-  return clean.replace(/[^a-zA-Z0-9/_\\-.åäöÅÄÖ]/g, '').slice(0, 180) || '/';
+  const clean = raw.split(/[?#]/)[0].replace(/\/{2,}/g, '/');
+  if (/^\/(?:admin|api|login)(?:\/|$)/i.test(clean)) return '';
+  return clean.replace(/[^a-zA-Z0-9/_\-.åäöÅÄÖ]/g, '').slice(0, 180) || '/';
 }
 
 function analyticsTarget(value) {
