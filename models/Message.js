@@ -6,6 +6,8 @@ const schema = new mongoose.Schema(
     email: { type: String, required: true, maxlength: 200 },
     subject: { type: String, default: '', maxlength: 200 },
     message: { type: String, required: true, maxlength: 5000 },
+    kind: { type: String, enum: ['general', 'access', 'correction', 'deletion', 'other_privacy'], default: 'general' },
+    status: { type: String, enum: ['new', 'in_progress', 'done'], default: 'new' },
     read: { type: Boolean, default: false },
   },
   { timestamps: true }
