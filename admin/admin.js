@@ -27,8 +27,19 @@
     else if (body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
     const r = await fetch(url, o);
     if (r.status === 401) { location.href = '/login.html'; throw new Error('Du är inte inloggad.'); }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || (r.status === 413 ? 'Filen är för stor.' : 'Något gick fel.'));
+    const contentType = r.headers.get('content-type') || 'okänd innehållstyp';
+    const raw = await r.text();
+    let j = {};
+    if (raw) {
+      try { j = JSON.parse(raw); }
+      catch {
+        const detail = 'HTTP ' + r.status + ' (' + contentType + ')';
+        throw new Error(r.ok
+          ? 'API:et svarade inte med giltig JSON: ' + detail + '.'
+          : 'API-fel: ' + detail + '.');
+      }
+    }
+    if (!r.ok) throw new Error(j.error || (r.status === 413 ? 'Filen är för stor.' : 'Något gick fel (HTTP ' + r.status + ').'));
     return j;
   }
   function toast(msg, bad) {
@@ -207,52 +218,111 @@
   };
 
   routes.board = async () => {
-    const response = await api('/api/admin/members');
-    const list = Array.isArray(response)
-      ? response
-      : Array.isArray(response?.members)
-        ? response.members
-        : Array.isArray(response?.data)
-          ? response.data
-          : null;
-    if (!list) throw new Error('Styrelselistan kunde inte läsas: API:et returnerade inte en lista.');
-    view.innerHTML = `
-      <div class="page-head"><div><h1>Styrelsen</h1><p class="muted">Ändringar syns direkt på webbplatsen.</p></div><button class="btn btn-primary" id="add">+ Lägg till person</button></div>
-      ${list.map((m, i) => `<div class="card member" data-id="${m._id}">
-        <img src="${esc(m.image || '/images/placeholder-person.svg')}" alt="">
-        <div><strong>${esc(m.name)}</strong><div class="muted">${esc(m.role)}</div><div class="muted small">${esc(m.email || 'E-postadress saknas')}</div></div>
-        <div class="actions"><button class="icon-btn" data-up ${i === 0 ? 'disabled' : ''} aria-label="Flytta upp">↑</button><button class="icon-btn" data-down ${i === list.length - 1 ? 'disabled' : ''} aria-label="Flytta ned">↓</button>
-        <button class="btn btn-sm" data-edit>Redigera</button><button class="btn btn-sm btn-danger" data-del>Ta bort</button></div></div>`).join('') || '<div class="card muted">Inga personer ännu.</div>'}`;
-    const form = (m = {}) => `<form id="mf" novalidate>
-      <div class="field"><label>Namn</label><input name="name" required maxlength="120" value="${esc(m.name || '')}"></div>
-      <div class="field"><label>Befattning</label><input name="role" required maxlength="120" value="${esc(m.role || '')}"></div>
-      <div class="field"><label>E-postadress</label><input name="email" type="email" value="${esc(m.email || '')}"><div class="hint">Lämna tomt om e-postadress saknas.</div></div>
-      ${imageField('image', m.image, 'Profilbild')}
-      <button class="btn btn-primary" type="submit">Spara</button></form>`;
+    // Render the page header and add button before requesting the current list.
+    // A failed GET must never prevent an administrator from opening the create form.
+    view.innerHTML = '<div class="page-head"><div><h1>Styrelsen</h1><p class="muted">Ändringar syns direkt på webbplatsen.</p></div><button class="btn btn-primary" id="add">+ Lägg till person</button></div>' +
+      '<div id="board-list"><section class="card muted">Hämtar styrelsen…</section></div>';
+
+    const form = (m = {}) =>
+      '<form id="mf" novalidate>' +
+        '<div class="field"><label>Namn</label><input name="name" required maxlength="120" value="' + esc(m.name || '') + '"></div>' +
+        '<div class="field"><label>Befattning</label><input name="role" required maxlength="120" value="' + esc(m.role || '') + '"></div>' +
+        '<div class="field"><label>E-postadress</label><input name="email" type="email" value="' + esc(m.email || '') + '"><div class="hint">Lämna tomt om e-postadress saknas.</div></div>' +
+        imageField('image', m.image, 'Profilbild') +
+        '<button class="btn btn-primary" type="submit">Spara</button></form>';
+
     const open = (m) => {
       const md = modal(m ? 'Redigera person' : 'Lägg till person', form(m));
-      const f = $('#mf', md.el); bindImages(f);
+      const f = $('#mf', md.el);
+      bindImages(f);
       f.onsubmit = async (e) => {
         e.preventDefault();
-        const b = $('button[type=submit]', f); b.disabled = true;
+        const b = $('button[type=submit]', f);
+        b.disabled = true;
         try {
           const d = { name: f.name.value, role: f.role.value, email: f.email.value, image: f.image.value };
-          if (m) await api('/api/admin/members/' + m._id, 'PUT', d); else await api('/api/admin/members', 'POST', d);
-          md.close(); toast('Sparat.'); routes.board();
-        } catch (er) { toast(er.message, true); b.disabled = false; }
+          if (m) await api('/api/admin/members/' + m._id, 'PUT', d);
+          else await api('/api/admin/members', 'POST', d);
+          md.close();
+          toast('Sparat.');
+          routes.board();
+        } catch (er) {
+          toast(er.message, true);
+          b.disabled = false;
+        }
       };
     };
+
+    // This is available immediately, even while the list request is still running.
     $('#add').onclick = () => open();
+
+    let list;
+    try {
+      const response = await api('/api/admin/members');
+      list = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.members)
+          ? response.members
+          : Array.isArray(response?.data)
+            ? response.data
+            : null;
+
+      if (!list) {
+        const shape = response === null
+          ? 'null'
+          : typeof response === 'object'
+            ? 'objekt med fälten: ' + (Object.keys(response).join(', ') || 'inga')
+            : typeof response;
+        throw new Error('API:et returnerade inte en lista utan ' + shape + '.');
+      }
+    } catch (e) {
+      $('#board-list').innerHTML = '<section class="card">' +
+        '<strong>Styrelselistan kunde inte hämtas.</strong>' +
+        '<p class="muted">Du kan fortfarande öppna formuläret med knappen ”Lägg till person”. Om sparningen också misslyckas visas ett separat fel.</p>' +
+        '<p class="muted small">' + esc(e.message) + '</p>' +
+        '<button type="button" class="btn btn-sm" id="retry-board">Försök hämta listan igen</button>' +
+        '</section>';
+      $('#retry-board').onclick = () => routes.board();
+      return;
+    }
+
     view.onclick = async (e) => {
-      const card = e.target.closest('.member'); if (!card) return;
-      const idx = list.findIndex((x) => x._id === card.dataset.id), m = list[idx];
+      const card = e.target.closest('.member');
+      if (!card) return;
+      const idx = list.findIndex((x) => String(x._id) === card.dataset.id);
+      if (idx < 0) return;
+      const m = list[idx];
       try {
         if (e.target.closest('[data-edit]')) open(m);
-        if (e.target.closest('[data-del]') && confirm(`Ta bort ${m.name} från styrelsen?`)) { await api('/api/admin/members/' + m._id, 'DELETE'); toast('Personen togs bort.'); routes.board(); }
+        if (e.target.closest('[data-del]') && confirm('Ta bort ' + m.name + ' från styrelsen?')) {
+          await api('/api/admin/members/' + m._id, 'DELETE');
+          toast('Personen togs bort.');
+          routes.board();
+        }
         const dir = e.target.closest('[data-up]') ? -1 : e.target.closest('[data-down]') ? 1 : 0;
-        if (dir) { const ids = list.map((x) => x._id); [ids[idx], ids[idx + dir]] = [ids[idx + dir], ids[idx]]; await api('/api/admin/members/reorder', 'PUT', { ids }); routes.board(); }
-      } catch (er) { toast(er.message, true); }
+        if (dir && idx + dir >= 0 && idx + dir < list.length) {
+          const ids = list.map((x) => x._id);
+          [ids[idx], ids[idx + dir]] = [ids[idx + dir], ids[idx]];
+          await api('/api/admin/members/reorder', 'PUT', { ids });
+          routes.board();
+        }
+      } catch (er) {
+        toast(er.message, true);
+      }
     };
+
+    const members = list.map((m, i) =>
+      '<div class="card member" data-id="' + esc(m._id) + '">' +
+        '<img src="' + esc(m.image || '/images/placeholder-person.svg') + '" alt="">' +
+        '<div><strong>' + esc(m.name) + '</strong><div class="muted">' + esc(m.role) + '</div><div class="muted small">' + esc(m.email || 'E-postadress saknas') + '</div></div>' +
+        '<div class="actions">' +
+          '<button class="icon-btn" data-up ' + (i === 0 ? 'disabled' : '') + ' aria-label="Flytta upp">↑</button>' +
+          '<button class="icon-btn" data-down ' + (i === list.length - 1 ? 'disabled' : '') + ' aria-label="Flytta ned">↓</button>' +
+          '<button class="btn btn-sm" data-edit>Redigera</button>' +
+          '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>' +
+        '</div></div>'
+    ).join('');
+    $('#board-list').innerHTML = members || '<div class="card muted">Inga personer ännu.</div>';
   };
 
   routes.users = async () => {
