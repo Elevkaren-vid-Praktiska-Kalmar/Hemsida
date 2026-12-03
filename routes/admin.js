@@ -73,7 +73,7 @@ router.get(
     const now = new Date();
     const start = new Date(now.getTime() - durations[range]);
     let pageViews = 0, uniqueVisitors = 0, totalDurationSeconds = 0, durationSamples = 0;
-    const pages = new Map(), links = new Map();
+    const pages = new Map(), links = new Map(), pageDurations = new Map();
     let updatedAt = null;
 
     if (range === '24h') {
@@ -92,6 +92,10 @@ router.get(
         } else if (event.type === 'duration') {
           totalDurationSeconds += event.seconds || 0;
           durationSamples++;
+          const current = pageDurations.get(event.path) || { seconds: 0, samples: 0 };
+          current.seconds += event.seconds || 0;
+          current.samples++;
+          pageDurations.set(event.path, current);
         }
       }
       uniqueVisitors = visitors.size;
@@ -113,6 +117,13 @@ router.get(
           const label = day.linkLabels?.[key] || 'Okänd länk';
           links.set(label, (links.get(label) || 0) + Number(count || 0));
         }
+        for (const [key, duration] of Object.entries(day.durationByPath || {})) {
+          const label = day.pageLabels?.[key] || '/';
+          const current = pageDurations.get(label) || { seconds: 0, samples: 0 };
+          current.seconds += Number(duration?.seconds || 0);
+          current.samples += Number(duration?.samples || 0);
+          pageDurations.set(label, current);
+        }
       }
     }
 
@@ -123,6 +134,7 @@ router.get(
       range, pageViews, uniqueVisitors,
       visitorMetric: range === '24h' ? 'unika webbläsare (uppskattning)' : 'unika webbläsare per dag, summerat',
       averageDurationSeconds: durationSamples ? Math.round(totalDurationSeconds / durationSamples) : 0,
+      averageDurationByPage: [...pageDurations.entries()].map(([label, value]) => ({ label, seconds: value.samples ? Math.round(value.seconds / value.samples) : 0, samples: value.samples })).sort((a, b) => b.samples - a.samples).slice(0, 8),
       topPages: top(pages),
       topLinks: top(links),
       updatedAt,
