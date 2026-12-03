@@ -74,7 +74,7 @@ module.exports = function create({ withSite = false, compress = true } = {}) {
     app.use('/admin', authPage, express.static(path.join(ROOT, 'admin')));
     app.get('/nyheter/:slug', (req, res) => res.sendFile(path.join(ROOT, 'nyhet.html')));
     // Släpp bara igenom publika filer – aldrig server.js, .env, package.json m.m.
-    const allow = /^\\/(?:[\\w-]+(?:\\.html)?|(?:css|js|images)\\/[\\w./-]+|robots\\.txt)?$/;
+    const allow = /^\/(?:[\w-]+(?:\.html)?|(?:css|js|images)\/[\w./-]+|robots\.txt)?$/;
     app.use((req, res, next) => (allow.test(req.path) && !req.path.includes('..') ? next() : res.status(404).sendFile(path.join(ROOT, '404.html'))));
     app.use(express.static(ROOT, { extensions: ['html'], maxAge: '1h', dotfiles: 'ignore' }));
     app.use((req, res) => res.status(404).sendFile(path.join(ROOT, '404.html')));
