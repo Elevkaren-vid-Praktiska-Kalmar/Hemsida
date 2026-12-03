@@ -254,8 +254,54 @@ router.post(
     if (!name || !isEmail(email) || message.length < 5) {
       return res.status(400).json({ error: 'Fyll i namn, en giltig e-postadress och ett meddelande.' });
     }
-    await Message.create({ name, email, subject: str(req.body.subject, 200), message });
+    const category = ['general', 'membership', 'technical', 'other'].includes(req.body.category) ? req.body.category : 'general';
+    await Message.create({ name, email, subject: str(req.body.subject, 200), message, category });
     res.json({ ok: true });
+  })
+);
+
+
+const privacyRequestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'För många begäranden har skickats. Försök igen senare.' },
+});
+
+const privacyRequestTypes = {
+  access: 'Registerutdrag',
+  rectification: 'Rättelse',
+  erasure: 'Radering',
+  restriction: 'Begränsning av behandling',
+  objection: 'Invändning mot behandling',
+  withdrawal: 'Återkalla samtycke',
+};
+
+router.post(
+  '/privacy-request',
+  privacyRequestLimiter,
+  h(async (req, res) => {
+    if (req.body.website) return res.json({ ok: true });
+    const name = str(req.body.name, 120);
+    const email = str(req.body.email, 200).toLowerCase();
+    const requestType = String(req.body.requestType || '');
+    const details = str(req.body.details, 2000);
+    if (!name || !isEmail(email) || !privacyRequestTypes[requestType]) {
+      return res.status(400).json({ error: 'Fyll i namn, giltig e-postadress och välj vilken typ av begäran du vill skicka.' });
+    }
+    await Message.create({
+      name,
+      email,
+      subject: 'Begäran om personuppgifter – ' + privacyRequestTypes[requestType],
+      message: details || 'Ingen ytterligare information angavs.',
+      category: 'privacy',
+      requestType,
+      status: 'new',
+      priority: 'high',
+      identityVerified: false,
+    });
+    res.status(201).json({ ok: true });
   })
 );
 
