@@ -207,45 +207,56 @@
   }
 
   function initCookieConsent() {
+    const current = cookie('site_consent');
     const render = () => {
       if (document.getElementById('cookie-consent')) return;
-      const panel = document.createElement('section');
-      panel.id = 'cookie-consent';
-      panel.className = 'cookie-consent';
-      panel.setAttribute('role', 'dialog');
-      panel.setAttribute('aria-modal', 'false');
-      panel.setAttribute('aria-labelledby', 'cookie-consent-title');
-      panel.innerHTML = `
-        <div class="cookie-consent__mark" aria-hidden="true">✦</div>
-        <div class="cookie-consent__copy"><span class="eyebrow">DINA VAL</span><h2 id="cookie-consent-title">Du bestämmer över kakorna.</h2>
-          <p>Vi använder nödvändiga kakor för att komma ihåg ditt val. Med ditt ja kan vi också mäta besök och länkklick för att förbättra webbplatsen. Läs mer i vår <a href="/integritet.html">integritetspolicy</a>.</p>
-        </div>
-        <div class="cookie-consent__actions">
-          <button type="button" data-consent="essential" class="cookie-btn cookie-btn--quiet">Bara nödvändiga</button>
-          <button type="button" data-consent="reject" class="cookie-btn cookie-btn--outline">Avvisa alla</button>
-          <button type="button" data-consent="all" class="cookie-btn cookie-btn--primary">Tillåt alla</button>
-        </div>`;
-      document.body.appendChild(panel);
-      panel.querySelectorAll('[data-consent]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const choice = button.dataset.consent === 'all' ? 'all' : 'essential';
-          setCookie('site_consent', choice, 365 * 24 * 60 * 60);
-          if (choice === 'all') {
-            makeAnalyticsId();
-            loadTalkSilo();
-            startAnalytics();
-          } else {
-            deleteCookie('site_analytics_id');
-            unloadTalkSilo();
-          }
-          panel.classList.add('is-hiding');
-          setTimeout(() => panel.remove(), 300);
-        });
+      const overlay = document.createElement('div');
+      overlay.className = 'cookie-consent-backdrop';
+      overlay.id = 'cookie-consent-backdrop';
+      overlay.innerHTML = `
+        <section id="cookie-consent" class="cookie-consent" role="dialog" aria-modal="true" aria-labelledby="cookie-consent-title" aria-describedby="cookie-consent-description">
+          <div class="cookie-consent__mark" aria-hidden="true">🍪</div>
+          <span class="cookie-consent__eyebrow">EN LITEN SAK INNAN DU BÖRJAR</span>
+          <h2 id="cookie-consent-title">Mums... kakor!</h2>
+          <p id="cookie-consent-description">Innan du kan fortsätta behöver du välja hur webbplatsen får använda kakor. Nödvändiga kakor kommer ihåg ditt val. Med ditt tillstånd kan vi också mäta besök och länkklick för att göra webbplatsen bättre.</p>
+          <div class="cookie-consent__details"><span>✓ Nödvändiga kakor – alltid aktiva</span><span>◌ Statistik – bara om du tillåter</span><span>◌ Extern chatt – bara om du tillåter</span></div>
+          <a class="cookie-consent__policy" href="/integritet.html">Läs mer i vår integritetspolicy ↗</a>
+          <div class="cookie-consent__actions">
+            <button type="button" data-consent="essential" class="cookie-btn cookie-btn--quiet">Bara nödvändiga</button>
+            <button type="button" data-consent="reject" class="cookie-btn cookie-btn--outline">Avvisa allt</button>
+            <button type="button" data-consent="all" class="cookie-btn cookie-btn--primary">Tillåt alla</button>
+          </div>
+          <p class="cookie-consent__footnote">Du kan ändra ditt val när som helst via Cookieinställningar i sidfoten.</p>
+        </section>`;
+      document.body.appendChild(overlay);
+      document.body.classList.add('cookie-consent-open');
+      const buttons = [...overlay.querySelectorAll('[data-consent]')];
+      buttons.forEach((button) => button.addEventListener('click', () => {
+        const choice = button.dataset.consent === 'all' ? 'all' : button.dataset.consent === 'reject' ? 'rejected' : 'essential';
+        setCookie('site_consent', choice, 365 * 24 * 60 * 60);
+        if (choice === 'all') {
+          makeAnalyticsId();
+          loadTalkSilo();
+          startAnalytics();
+        } else {
+          analyticsActive = false;
+          deleteCookie('site_analytics_id');
+          unloadTalkSilo();
+        }
+        document.body.classList.remove('cookie-consent-open');
+        overlay.classList.add('is-hiding');
+        setTimeout(() => overlay.remove(), 260);
+      }));
+      requestAnimationFrame(() => overlay.classList.add('is-visible'));
+      buttons[0]?.focus();
+      overlay.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const first = buttons[0], last = buttons[buttons.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       });
-      requestAnimationFrame(() => panel.classList.add('is-visible'));
     };
-    const current = cookie('site_consent');
-    if (!['all', 'essential'].includes(current)) render();
+    if (!['all', 'essential', 'rejected'].includes(current)) render();
     const settings = document.getElementById('cookie-settings');
     settings?.addEventListener('click', render);
     document.addEventListener('click', (event) => {
@@ -259,6 +270,34 @@
       loadTalkSilo();
       startAnalytics();
     }
+  }
+
+
+  function initPrivacyRequestForm() {
+    const form = $('#privacy-request-form');
+    if (!form) return;
+    const result = $('#privacy-request-result');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      result.hidden = true;
+      try {
+        await api('/api/privacy-request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        });
+        result.className = 'notice ok';
+        result.textContent = 'Tack! Din begäran är mottagen. Vi kontaktar dig om vi behöver kontrollera din identitet innan vi lämnar ut uppgifter.';
+        form.reset();
+      } catch (error) {
+        result.className = 'notice';
+        result.textContent = error.message;
+      }
+      result.hidden = false;
+      button.disabled = false;
+    });
   }
 
   /* ---------- Animationer ---------- */
@@ -404,6 +443,7 @@
     buildChrome();
     showMembershipStatus();
     initCookieConsent();
+    initPrivacyRequestForm();
     const aboutEl = $('#about-text');
     if (aboutEl && S.aboutText) aboutEl.textContent = S.aboutText;
     reveal();
