@@ -31,8 +31,9 @@
     <form class="form" id="contact-form" novalidate>
       <div class="field"><label for="f-name">Namn</label><input id="f-name" name="name" autocomplete="name" required maxlength="120"></div>
       <div class="field"><label for="f-email">E-post</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+      <div class="field"><label for="f-kind">Vad gäller ditt meddelande?</label><select id="f-kind" name="kind"><option value="general">Allmän fråga</option><option value="access">Begäran om tillgång till mina personuppgifter</option><option value="correction">Begäran om rättelse</option><option value="deletion">Begäran om radering</option><option value="other_privacy">Annat integritetsärende</option></select><p class="hint">Välj ett integritetsärende om du vill använda dina rättigheter enligt dataskyddsreglerna.</p></div>
       <div class="field"><label for="f-subject">Ämne</label><input id="f-subject" name="subject" maxlength="200"></div>
-      <div class="field"><label for="f-msg">Meddelande</label><textarea id="f-msg" name="message" required maxlength="5000"></textarea></div>
+      <div class="field"><label for="f-msg">Meddelande</label><textarea id="f-msg" name="message" required maxlength="5000" rows="7"></textarea><p class="hint">Skriv gärna vilken information du vill få tillgång till. Skicka inte lösenord eller andra känsliga uppgifter.</p></div>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div id="form-msg" role="status" hidden></div>
       <div><button class="btn btn-wine btn-xl" type="submit">Skicka meddelande</button></div>
