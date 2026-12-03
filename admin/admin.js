@@ -14,6 +14,7 @@
     { key: 'messages', label: 'Meddelanden', hint: 'Läsa, markera och radera kontaktmeddelanden.' },
     { key: 'settings', label: 'Inställningar', hint: 'Ändra webbplatsens texter, länkar och bilder.' },
     { key: 'users', label: 'Användare & behörigheter', hint: 'Skapa konton och dela ut de behörigheter du själv har.' },
+    { key: 'membership', label: 'Medlemsregistrering', hint: 'Hantera eBas-länken och öppna eBas för att granska nya medlemmar.' },
   ];
   const hasPermission = (key) => me?.role === 'superadmin' || me?.permissions?.[key] === true;
   const permissionBadges = (u) => u.role === 'superadmin'
@@ -406,6 +407,39 @@
     };
   };
 
+  routes.membership = async () => {
+    const settings = await api('/api/admin/membership');
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Medlemsregistrering</h1><p class="muted">Hantera hur elever registrerar sig och öppna eBas för medlemsgranskning.</p></div></div>
+      <section class="card">
+        <h2>Granska nya medlemmar i eBas</h2>
+        <p class="muted">När någon registrerar sig via webbplatsen skickas uppgifterna direkt till eBas. Webbplatsen sparar ingen kopia. Granskning, godkännande och medlemslista hanteras i eBas.</p>
+        <a class="btn btn-primary" href="https://ebas.sverigeselevkarer.se/" target="_blank" rel="noopener noreferrer">Öppna eBas ↗</a>
+      </section>
+      <form id="membership-settings">
+        <section class="card">
+          <h2>eBas-registrering</h2>
+          <div class="field"><label>Länk till eBas vanliga registreringssida</label><input name="memberLink" type="url" required value="${esc(settings.memberLink || '')}"></div>
+          <p class="hint">Elever kan välja mellan formuläret här på webbplatsen och den vanliga registreringen hos eBas.</p>
+          <button class="btn btn-primary" type="submit">Spara eBas-länk</button>
+        </section>
+      </form>`;
+    const form = $('#membership-settings');
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const button = $('button[type=submit]', form);
+      button.disabled = true;
+      try {
+        await api('/api/admin/membership', 'PUT', { memberLink: form.memberLink.value });
+        toast('eBas-länken är sparad.');
+      } catch (error) {
+        toast(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  };
+
   routes.settings = async () => {
     const s = await api('/api/admin/settings');
     let hero = [...(s.heroImages || [])];
@@ -413,8 +447,6 @@
     view.innerHTML = `
       <div class="page-head"><div><h1>Inställningar</h1><p class="muted">Texter, länkar och bilder som används på webbplatsen.</p></div></div>
       <form id="sf" novalidate>
-        <section class="card"><h2>Medlemsregistrering</h2>
-          <div class="field"><label>Länk till eBas (knappen “BLI MEDLEM HÄR”)</label><input name="memberLink" type="url" required value="${esc(s.memberLink)}"></div></section>
         <section class="card"><h2>Startsidans hero</h2>
           <div class="field"><label>Rubrik</label><input name="heroTitle" maxlength="200" value="${esc(s.heroTitle)}"></div>
           <div class="field"><label>Underrubrik</label><textarea name="heroSubtitle">${esc(s.heroSubtitle)}</textarea></div>
@@ -444,7 +476,7 @@
       e.preventDefault();
       const b = $('button[type=submit]', f); b.disabled = true;
       try {
-        const d = {}; ['memberLink', 'heroTitle', 'heroSubtitle', 'aboutText', 'contactEmail', 'phone', 'address', 'instagram', 'facebook', 'tiktok'].forEach((k) => d[k] = f[k].value);
+        const d = {}; ['heroTitle', 'heroSubtitle', 'aboutText', 'contactEmail', 'phone', 'address', 'instagram', 'facebook', 'tiktok'].forEach((k) => d[k] = f[k].value);
         d.heroImages = hero;
         await api('/api/admin/settings', 'PUT', d); toast('Inställningarna är sparade.');
       } catch (er) { toast(er.message, true); }
@@ -476,10 +508,10 @@
   }
   async function router() {
     const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
-    const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', settings: 'settings' };
+    const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', settings: 'settings' };
     const permission = required[name];
     if (permission && !hasPermission(permission)) {
-      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'settings', 'users'].find((key) => hasPermission(key));
+      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'membership', 'settings', 'users'].find((key) => hasPermission(key));
       if (firstAllowed && location.hash !== '#' + firstAllowed) { location.hash = '#' + firstAllowed; return; }
       view.innerHTML = '<section class="card"><h2>Ingen åtkomst</h2><p class="muted">Ditt konto har ännu inte fått behörighet till något avsnitt. Kontakta huvudadministratören.</p></section>';
       return;
