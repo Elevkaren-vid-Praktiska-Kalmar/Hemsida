@@ -37,6 +37,7 @@
           <div><h4>Kontakt</h4><ul><li><a href="mailto:${esc(S.contactEmail || '')}">${esc(S.contactEmail || '')}</a></li>${S.phone ? `<li>${esc(S.phone)}</li>` : ''}<li>${esc(S.address || '')}</li></ul></div>
           <div><h4>Följ oss</h4><ul>${social().map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${n}</a></li>`).join('') || '<li style="opacity:.6">–</li>'}</ul></div>
         </div>
+        <div class="foot-legal"><a href="/integritet.html">Integritet & cookies</a><a href="/villkor.html">Villkor</a><button type="button" id="cookie-settings">Cookieinställningar</button></div>
         <div class="foot-bottom"><span>© ${new Date().getFullYear()} Elevkåren vid Praktiska Gymnasiet Kalmar</span><a href="/login.html">Logga in</a></div>
       </div></footer>`;
 
@@ -65,6 +66,169 @@
     document.querySelectorAll('[data-member-link]').forEach((a) => S.memberLink && (a.href = S.memberLink));
   }
   const social = () => [['Instagram', S.instagram], ['Facebook', S.facebook], ['TikTok', S.tiktok]].filter(([, u]) => u);
+
+
+  /* ---------- Medlemsstatus och cookieval ---------- */
+  function showMembershipStatus() {
+    if (S.websiteRegistrationEnabled !== false || document.getElementById('membership-status-toast')) return;
+    const toast = document.createElement('aside');
+    toast.id = 'membership-status-toast';
+    toast.className = 'membership-status-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.innerHTML = `
+      <div class="membership-status-toast__top"><span class="membership-status-toast__badge">MEDLEMSKAP</span><button type="button" class="membership-status-toast__close" aria-label="Stäng meddelandet">×</button></div>
+      <strong>Webbregistreringen är pausad</strong>
+      <p>Du kan fortfarande bli medlem genom att registrera dig direkt hos eBas.</p>
+      <a href="${esc(S.memberLink || 'https://ebas.sverigeselevkarer.se/blimedlem/praktiska')}" target="_blank" rel="noopener noreferrer">Gå till eBas <span aria-hidden="true">↗</span></a>
+      <div class="membership-status-toast__timer" aria-hidden="true"><span></span></div>`;
+    document.body.appendChild(toast);
+
+    const duration = 12000;
+    let remaining = duration;
+    let startedAt = performance.now();
+    let paused = false;
+    let timer = null;
+    const bar = toast.querySelector('.membership-status-toast__timer span');
+    const close = () => {
+      if (timer) clearInterval(timer);
+      toast.classList.add('is-leaving');
+      setTimeout(() => toast.remove(), 350);
+    };
+    const tick = () => {
+      if (paused) return;
+      remaining -= performance.now() - startedAt;
+      startedAt = performance.now();
+      bar.style.transform = `scaleX(${Math.max(0, remaining / duration)})`;
+      if (remaining <= 0) close();
+    };
+    const pause = () => { if (!paused) { tick(); paused = true; } };
+    const resume = () => { if (paused) { paused = false; startedAt = performance.now(); } };
+    toast.addEventListener('pointerenter', pause);
+    toast.addEventListener('pointerleave', resume);
+    toast.addEventListener('focusin', pause);
+    toast.addEventListener('focusout', (event) => {
+      if (!toast.contains(event.relatedTarget)) resume();
+    });
+    toast.querySelector('.membership-status-toast__close').addEventListener('click', close);
+    timer = setInterval(tick, 100);
+  }
+
+  function cookie(name) {
+    const match = document.cookie.split('; ').find((part) => part.startsWith(name + '='));
+    return match ? decodeURIComponent(match.slice(name.length + 1)) : '';
+  }
+  function setCookie(name, value, maxAge) {
+    document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+  }
+  function deleteCookie(name) {
+    document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+  }
+  function makeAnalyticsId() {
+    if (cookie('site_analytics_id')) return;
+    const id = crypto.randomUUID();
+    setCookie('site_analytics_id', id, 30 * 24 * 60 * 60);
+  }
+  function loadTalkSilo() {
+    if (document.querySelector('script[data-talksilo-consent]')) return;
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://talksilo.com/widget.js';
+    script.dataset.key = '76990684-baf6-4e52-8bec-e628a6e13adf';
+    script.dataset.talksiloConsent = 'true';
+    document.body.appendChild(script);
+  }
+  function sendAnalytics(payload) {
+    if (cookie('site_consent') !== 'all' || !cookie('site_analytics_id')) return;
+    fetch('/api/analytics/event', {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  }
+  function startAnalytics() {
+    if (cookie('site_consent') !== 'all') return;
+    makeAnalyticsId();
+    if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/login')) return;
+    const path = location.pathname.slice(0, 180) || '/';
+    sendAnalytics({ type: 'pageview', path });
+    let started = performance.now();
+    let sent = false;
+    const sendDuration = () => {
+      if (sent) return;
+      const seconds = Math.floor((performance.now() - started) / 1000);
+      if (seconds >= 2) sendAnalytics({ type: 'duration', path, seconds: Math.min(seconds, 3600) });
+      sent = true;
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') sendDuration();
+      else { started = performance.now(); sent = false; }
+    });
+    addEventListener('pagehide', sendDuration, { once: true });
+    document.addEventListener('click', (event) => {
+      if (cookie('site_consent') !== 'all') return;
+      const anchor = event.target.closest('a[href]');
+      if (!anchor || anchor.hasAttribute('data-no-track')) return;
+      try {
+        const url = new URL(anchor.href, location.origin);
+        if (!['http:', 'https:'].includes(url.protocol)) return;
+        if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/login')) return;
+        if (url.origin === location.origin && url.pathname === location.pathname && url.hash) return;
+        const target = url.origin === location.origin ? url.pathname : url.hostname + url.pathname;
+        sendAnalytics({ type: 'click', path, target: target.slice(0, 220) });
+      } catch {}
+    });
+  }
+
+  function initCookieConsent() {
+    const render = () => {
+      if (document.getElementById('cookie-consent')) return;
+      const panel = document.createElement('section');
+      panel.id = 'cookie-consent';
+      panel.className = 'cookie-consent';
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'false');
+      panel.setAttribute('aria-labelledby', 'cookie-consent-title');
+      panel.innerHTML = `
+        <div class="cookie-consent__mark" aria-hidden="true">✦</div>
+        <div class="cookie-consent__copy"><span class="eyebrow">DINA VAL</span><h2 id="cookie-consent-title">Du bestämmer över kakorna.</h2>
+          <p>Vi använder nödvändiga kakor för att komma ihåg ditt val. Med ditt ja kan vi också mäta besök och länkklick för att förbättra webbplatsen. Läs mer i vår <a href="/integritet.html">integritetspolicy</a>.</p>
+        </div>
+        <div class="cookie-consent__actions">
+          <button type="button" data-consent="essential" class="cookie-btn cookie-btn--quiet">Bara nödvändiga</button>
+          <button type="button" data-consent="reject" class="cookie-btn cookie-btn--outline">Avvisa alla</button>
+          <button type="button" data-consent="all" class="cookie-btn cookie-btn--primary">Tillåt alla</button>
+        </div>`;
+      document.body.appendChild(panel);
+      panel.querySelectorAll('[data-consent]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const choice = button.dataset.consent === 'all' ? 'all' : 'essential';
+          setCookie('site_consent', choice, 365 * 24 * 60 * 60);
+          if (choice === 'all') {
+            makeAnalyticsId();
+            loadTalkSilo();
+            startAnalytics();
+          } else {
+            deleteCookie('site_analytics_id');
+          }
+          panel.classList.add('is-hiding');
+          setTimeout(() => panel.remove(), 300);
+        });
+      });
+      requestAnimationFrame(() => panel.classList.add('is-visible'));
+    };
+    const current = cookie('site_consent');
+    if (!['all', 'essential'].includes(current)) render();
+    const settings = document.getElementById('cookie-settings');
+    settings?.addEventListener('click', render);
+    if (current === 'all') {
+      makeAnalyticsId();
+      loadTalkSilo();
+      startAnalytics();
+    }
+  }
 
   /* ---------- Animationer ---------- */
   let io, hot;
@@ -207,6 +371,8 @@
   (async function init() {
     try { S = await api('/api/settings'); } catch {}
     buildChrome();
+    showMembershipStatus();
+    initCookieConsent();
     const aboutEl = $('#about-text');
     if (aboutEl && S.aboutText) aboutEl.textContent = S.aboutText;
     reveal();
