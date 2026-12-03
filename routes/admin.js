@@ -485,7 +485,7 @@ module.exports = router;
       dataSubject: { name: request.name, email },
       scope: 'Webbplatsens egna kontaktmeddelanden. Medlemsuppgifter i eBas hanteras av eBas. Statistik lagras som sammanställda dagsvärden och individuella analysuppgifter gallras inom 48 timmar.',
       contactMessages: related,
-      privacyRequests: await Message.find({ email, category: 'privacy' }).sort({ createdAt: 1 }).select('subject requestType message createdAt status').lean(),
+      privacyRequests: await Message.find({ ...emailMatch, category: 'privacy' }).sort({ createdAt: 1 }).select('subject requestType message createdAt status').lean(),
       note: 'Kontrollera att svaret är fullständigt och att identiteten har verifierats på ett säkert sätt innan materialet lämnas till den registrerade.'
     });
   })
