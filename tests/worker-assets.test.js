@@ -103,3 +103,19 @@ test('staging deployment uploads runtime secrets from GitHub Actions', () => {
   }
   assert.match(workflow, /--secrets-file/);
 });
+
+test('board add-person button is available before the members-list request completes', () => {
+  const source = fs.readFileSync(path.join(root, 'admin/admin.js'), 'utf8');
+  const start = source.indexOf('  routes.board = async () => {');
+  const end = source.indexOf('  routes.users = async () => {', start);
+  assert.ok(start >= 0 && end > start, 'board route should exist');
+  const board = source.slice(start, end);
+  const renderButton = board.indexOf('id="add"');
+  const bindButton = board.indexOf("$('#add').onclick = () => open();");
+  const fetchList = board.indexOf("await api('/api/admin/members')");
+  assert.ok(renderButton >= 0, 'board add button should be rendered');
+  assert.ok(bindButton > renderButton, 'board add button should be wired after render');
+  assert.ok(fetchList > bindButton, 'the list request must not block button rendering or wiring');
+  assert.match(board, /Styrelselistan kunde inte hämtas/);
+  assert.match(board, /Inga personer ännu/);
+});
