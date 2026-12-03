@@ -120,10 +120,12 @@ test('board add-person button is available before the members-list request compl
   assert.match(board, /Inga personer ännu/);
 });
 
-test('Worker forwards API requests without upstream compression', () => {
-  const source = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
-  assert.ok(source.includes('headers.set("accept-encoding", "identity")'));
-  assert.ok(source.includes("new Request(request, { headers })"));
+test('Worker disables Express compression before passing API responses through the Node bridge', () => {
+  const workerSource = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
+  const appSource = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(workerSource, /createApp\(\{ withSite: false, compress: false \}\)/);
+  assert.match(appSource, /if \(compress\) app\.use\(compression\(\)\)/);
+  assert.doesNotMatch(workerSource, /accept-encoding/);
 });
 
 test('admin API parser strips a UTF-8 BOM and reports safe response diagnostics', () => {
