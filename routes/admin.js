@@ -319,7 +319,7 @@ router.put(
     ['heroTitle', 'heroSubtitle', 'aboutText', 'contactEmail', 'phone', 'address'].forEach((k) => {
       if (b[k] !== undefined) s[k] = str(b[k], 1000);
     });
-remove memberLink write from settings    ['instagram', 'facebook', 'tiktok'].forEach((k) => {
+    ['instagram', 'facebook', 'tiktok'].forEach((k) => {
       if (b[k] !== undefined) s[k] = b[k] === '' ? '' : safeUrl(b[k]);
     });
     if (Array.isArray(b.heroImages)) s.heroImages = b.heroImages.map(safeImage).filter(Boolean).slice(0, 10);
