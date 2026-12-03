@@ -430,7 +430,14 @@ router.patch(
   '/messages/:id',
   requirePermission('messages'),
   h(async (req, res) => {
-    const m = await Message.findByIdAndUpdate(req.params.id, { read: !!req.body.read }, { new: true });
+    const update = {};
+    if (typeof req.body.read === 'boolean') update.read = req.body.read;
+    if (req.body.status !== undefined) {
+      if (!['new', 'in_progress', 'done'].includes(req.body.status)) return res.status(400).json({ error: 'Ogiltig ärendestatus.' });
+      update.status = req.body.status;
+      if (req.body.status !== 'new') update.read = true;
+    }
+    const m = await Message.findByIdAndUpdate(req.params.id, update, { new: true });
     m ? res.json(m) : notFound(res);
   })
 );
