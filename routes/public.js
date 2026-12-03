@@ -34,9 +34,29 @@ router.get(
   })
 );
 
+function publicMember(member) {
+  return {
+    _id: String(member._id),
+    name: typeof member.name === 'string' ? member.name : '',
+    role: typeof member.role === 'string' ? member.role : '',
+    email: typeof member.email === 'string' ? member.email : '',
+    image: typeof member.image === 'string' ? member.image : '',
+    order: Number.isFinite(member.order) ? member.order : 0,
+  };
+}
+
 router.get(
   '/board',
-  h(async (req, res) => res.json(await Member.find().sort({ order: 1, createdAt: 1 })))
+  h(async (req, res) => {
+    const members = await Member.find()
+      .sort({ order: 1, createdAt: 1 })
+      .select('_id name role email image order')
+      .lean();
+
+    // Board details are public, but should never be served from a stale API cache.
+    res.set('Cache-Control', 'no-store');
+    res.json(members.map(publicMember));
+  })
 );
 
 router.get(

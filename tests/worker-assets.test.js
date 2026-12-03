@@ -153,6 +153,19 @@ test('MongoDB connects to Webbplats by default instead of the MongoDB test datab
   assert.match(source, /dbName: process\.env\.MONGODB_DATABASE \|\| 'Webbplats'/);
 });
 
+test('public board API returns normalized JSON-safe member fields without caching', () => {
+  const source = fs.readFileSync(path.join(root, 'routes/public.js'), 'utf8');
+  assert.match(source, /function publicMember\(member\)/);
+  assert.match(source, /\.select\('_id name role email image order'\)/);
+  assert.match(source, /\.lean\(\)/);
+  for (const field of ['name', 'role', 'email', 'image']) {
+    assert.match(source, new RegExp(`typeof member\\.${field} === 'string'`));
+  }
+  assert.match(source, /Number\.isFinite\(member\.order\)/);
+  assert.match(source, /res\.set\('Cache-Control', 'no-store'\)/);
+  assert.match(source, /res\.json\(members\.map\(publicMember\)\)/);
+});
+
 test('new database does not seed placeholder board members; board is managed in admin UI', () => {
   const source = fs.readFileSync(path.join(root, 'config/seed.js'), 'utf8');
   assert.doesNotMatch(source, /require\(['"]\.\.\/models\/Member['"]\)/);
