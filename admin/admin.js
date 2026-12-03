@@ -262,7 +262,9 @@
 
     let list;
     try {
-      const response = await api('/api/admin/members');
+      // Board details are public on the site; read from the same endpoint used by /styrelsen.
+      // All edits still go through the permission-protected /api/admin/members routes.
+      const response = await api('/api/board');
       list = Array.isArray(response)
         ? response
         : Array.isArray(response?.members)
