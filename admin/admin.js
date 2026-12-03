@@ -207,7 +207,15 @@
   };
 
   routes.board = async () => {
-    const list = await api('/api/admin/members');
+    const response = await api('/api/admin/members');
+    const list = Array.isArray(response)
+      ? response
+      : Array.isArray(response?.members)
+        ? response.members
+        : Array.isArray(response?.data)
+          ? response.data
+          : null;
+    if (!list) throw new Error('Styrelselistan kunde inte läsas: API:et returnerade inte en lista.');
     view.innerHTML = `
       <div class="page-head"><div><h1>Styrelsen</h1><p class="muted">Ändringar syns direkt på webbplatsen.</p></div><button class="btn btn-primary" id="add">+ Lägg till person</button></div>
       ${list.map((m, i) => `<div class="card member" data-id="${m._id}">
