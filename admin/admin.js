@@ -7,6 +7,7 @@
   const toLocal = (d) => { const x = new Date(d); return isNaN(x) ? '' : new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   const view = $('#view');
   let me = null;
+  let analyticsRefreshTimer = null;
   const permissionInfo = [
     { key: 'dashboard', label: 'Översikt', hint: 'Se statistik och snabböversikt.' },
     { key: 'posts', label: 'Nyheter', hint: 'Skapa, ändra, publicera och radera nyheter.' },
@@ -15,6 +16,7 @@
     { key: 'settings', label: 'Inställningar', hint: 'Ändra webbplatsens texter, länkar och bilder.' },
     { key: 'users', label: 'Användare & behörigheter', hint: 'Skapa konton och dela ut de behörigheter du själv har.' },
     { key: 'membership', label: 'Medlemsregistrering', hint: 'Hantera eBas-länken, slå på eller av webbregistreringen och öppna eBas.' },
+    { key: 'analytics', label: 'Webbplatsstatistik', hint: 'Se samlad statistik över besök, mest klickade länkar och ungefärlig besökstid.' },
   ];
   const hasPermission = (key) => me?.role === 'superadmin' || me?.permissions?.[key] === true;
   const permissionBadges = (u) => u.role === 'superadmin'
@@ -407,6 +409,64 @@
     };
   };
 
+  routes.analytics = async () => {
+    if (analyticsRefreshTimer) clearInterval(analyticsRefreshTimer);
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Webbplatsstatistik</h1><p class="muted">Anonymiserad statistik från besökare som aktivt har tackat ja till analys.</p></div></div>
+      <section class="card analytics-toolbar">
+        <label for="analytics-range">Visa period</label>
+        <select id="analytics-range">
+          <option value="24h">Senaste 24 timmarna</option>
+          <option value="7d" selected>Senaste 7 dagarna</option>
+          <option value="30d">Senaste 30 dagarna</option>
+          <option value="1y">Senaste året</option>
+          <option value="2y">Senaste 2 åren</option>
+        </select>
+        <span class="analytics-live-dot" aria-hidden="true"></span>
+        <p id="analytics-live" class="analytics-live" role="status" aria-live="polite">Ansluter till statistik…</p>
+      </section>
+      <div id="analytics-content" aria-live="polite"><section class="card"><p class="muted">Hämtar statistik…</p></section></div>
+      <p class="analytics-footnote">Statistiken bygger bara på besökare som har valt ”Tillåt alla”. Antal besökare är uppskattade webbläsare, inte verifierade personer. Längre perioder summerar unika webbläsare per dag. Administrationssidor och inloggningar räknas aldrig med.</p>`;
+    const range = $('#analytics-range');
+    const content = $('#analytics-content');
+    const live = $('#analytics-live');
+    let busy = false;
+    const duration = (seconds) => {
+      if (!seconds) return '–';
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return mins ? `${mins} min ${secs} sek` : `${secs} sek`;
+    };
+    const list = (items, empty) => items.length
+      ? `<ol class="analytics-list">${items.map((item) => `<li><span>${esc(item.label)}</span><strong>${Number(item.count).toLocaleString('sv-SE')}</strong></li>`).join('')}</ol>`
+      : `<p class="muted small">${empty}</p>`;
+    const load = async () => {
+      if (busy || !document.body.contains(content)) return;
+      busy = true;
+      try {
+        const d = await api('/api/admin/analytics?range=' + encodeURIComponent(range.value));
+        content.innerHTML = `
+          <div class="analytics-stats">
+            <section class="card analytics-stat"><span>Sidvisningar</span><strong>${d.pageViews.toLocaleString('sv-SE')}</strong><small>Totalt under vald period</small></section>
+            <section class="card analytics-stat"><span>${esc(d.visitorMetric)}</span><strong>${d.uniqueVisitors.toLocaleString('sv-SE')}</strong><small>Endast besökare med analys-samtycke</small></section>
+            <section class="card analytics-stat"><span>Genomsnittlig aktiv tid</span><strong>${duration(d.averageDurationSeconds)}</strong><small>Uppskattning per sidbesök</small></section>
+          </div>
+          <div class="analytics-columns">
+            <section class="card"><h2>Mest besökta sidor</h2>${list(d.topPages, 'Ingen sidstatistik ännu.')}</section>
+            <section class="card"><h2>Mest klickade länkar</h2>${list(d.topLinks, 'Inga länkklick registrerade ännu.')}</section>
+          </div>`;
+        live.textContent = '● Live · Senast uppdaterad ' + new Date(d.refreshedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · uppdateras automatiskt var 30:e sekund';
+      } catch (error) {
+        live.textContent = 'Statistiken kunde inte uppdateras: ' + error.message;
+      } finally {
+        busy = false;
+      }
+    };
+    range.addEventListener('change', load);
+    await load();
+    analyticsRefreshTimer = setInterval(load, 30000);
+  };
+
   routes.membership = async () => {
     const settings = await api('/api/admin/membership');
     view.innerHTML = `
@@ -518,11 +578,12 @@
     try { const s = await api('/api/admin/stats'); const b = $('#badge'); b.hidden = !s.unread; b.textContent = s.unread; } catch {}
   }
   async function router() {
+    if (analyticsRefreshTimer) { clearInterval(analyticsRefreshTimer); analyticsRefreshTimer = null; }
     const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
-    const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', settings: 'settings' };
+    const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', analytics: 'analytics', settings: 'settings' };
     const permission = required[name];
     if (permission && !hasPermission(permission)) {
-      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'membership', 'settings', 'users'].find((key) => hasPermission(key));
+      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'membership', 'analytics', 'settings', 'users'].find((key) => hasPermission(key));
       if (firstAllowed && location.hash !== '#' + firstAllowed) { location.hash = '#' + firstAllowed; return; }
       view.innerHTML = '<section class="card"><h2>Ingen åtkomst</h2><p class="muted">Ditt konto har ännu inte fått behörighet till något avsnitt. Kontakta huvudadministratören.</p></section>';
       return;
