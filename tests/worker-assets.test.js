@@ -43,11 +43,14 @@ test('the SQLite-backed Durable Object class is bound and migrated in both envir
   }
 });
 
-test('production Custom Domains cover apex and www for the full site', () => {
-  assert.deepEqual(production.routes, [
-    { pattern: 'praktiskaelevkaren.se', custom_domain: true },
-    { pattern: 'www.praktiskaelevkaren.se', custom_domain: true },
-  ]);
+test('production Worker can deploy on workers.dev before the domain cutover', () => {
+  assert.equal(production.workers_dev, true);
+  if (production.routes !== undefined) {
+    assert.deepEqual(production.routes, [
+      { pattern: 'praktiskaelevkaren.se', custom_domain: true },
+      { pattern: 'www.praktiskaelevkaren.se', custom_domain: true },
+    ]);
+  }
 });
 
 test('Worker uses static local imports so Wrangler can bundle the application', () => {
