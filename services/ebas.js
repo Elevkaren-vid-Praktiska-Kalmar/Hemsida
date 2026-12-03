@@ -34,7 +34,11 @@ function normalizeMemberInput(body = {}) {
   };
 
   // Personnummer är frivilligt. Ta bara med det i eBas-anropet om användaren fyllt i det.
-  const socialsecuritynumber = text(body.socialsecuritynumber, 30).replace(/[^0-9]/g, '');
+  const rawSocialsecuritynumber = text(body.socialsecuritynumber, 30);
+  const socialsecuritynumber = rawSocialsecuritynumber.replace(/[^0-9]/g, '');
+  if (rawSocialsecuritynumber && !/^(?:\d{10}|\d{12})$/.test(socialsecuritynumber)) {
+    return { ok: false, error: 'Kontrollera personnumret eller lämna fältet tomt.' };
+  }
   if (socialsecuritynumber) member.socialsecuritynumber = socialsecuritynumber;
 
   if (!member.firstname || !member.lastname) {
