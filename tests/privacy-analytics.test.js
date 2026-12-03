@@ -61,6 +61,26 @@ test('privacy and terms pages exist and identify the association', () => {
   assert.match(privacy, /730 dagar|två år/i);
 });
 
+test('cookie consent is centered and blocks the page until a choice is made', () => {
+  const js = read('js/app.js');
+  const css = read('css/style.css');
+  assert.match(js, /Mums\.\.\. kakor!/);
+  assert.match(js, /aria-modal', 'true'/);
+  assert.match(js, /element\.inert = true/);
+  assert.match(js, /data-consent="reject"/);
+  assert.match(css, /cookie-consent-backdrop/);
+  assert.match(css, /left:50%;top:50%/);
+});
+
+test('privacy requests are categorized and have a permission-protected data export', () => {
+  assert.match(read('kontakt.html'), /Begäran om tillgång till mina personuppgifter/);
+  assert.match(read('routes/public.js'), /allowedKinds/);
+  assert.match(read('models/Message.js'), /in_progress/);
+  assert.match(read('routes/admin.js'), /\/data-export/);
+  assert.match(read('routes/admin.js'), /requirePermission\('messages'\)/);
+  assert.match(read('admin/admin.js'), /Hämta registerutdrag/);
+});
+
 test('membership notice pauses its timer while hovered or keyboard-focused', () => {
   const source = read('js/app.js');
   assert.match(source, /membership-status-toast/);
