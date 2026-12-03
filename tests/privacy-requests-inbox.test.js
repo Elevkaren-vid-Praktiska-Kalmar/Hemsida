@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('cookie consent is a centered mandatory modal with three explicit choices', () => {
@@ -63,4 +64,10 @@ test('contact form category is validated server-side', () => {
   const route = read('routes/public.js');
   assert.match(page, /name="category"/);
   assert.match(route, /\['general', 'membership', 'technical', 'other'\]/);
+});
+
+test('changed browser and server JavaScript files parse successfully', () => {
+  for (const file of ['js/app.js', 'admin/admin.js', 'routes/admin.js', 'routes/public.js', 'models/Message.js']) {
+    assert.doesNotThrow(() => new vm.Script(read(file), { filename: file }), file);
+  }
 });
