@@ -1,6 +1,5 @@
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
-const Member = require('../models/Member');
 const Post = require('../models/Post');
 const Setting = require('../models/Setting');
 
@@ -47,20 +46,9 @@ module.exports = async function seed() {
   await Setting.get();
 
   // --- Styrelsen ---
-  if ((await Member.countDocuments()) === 0) {
-    await Member.insertMany(
-      [
-        { role: 'Ordförande', name: 'Florian König', email: 'florian.konig@praktiskaelevkaren.se' },
-        { role: 'Vice ordförande', name: 'X', email: '' },
-        { role: 'Sekreterare', name: 'Lilly Lundgren', email: 'lilly.lundgren@elev.praktiska.se' },
-        { role: 'Ekonomiansvarig', name: 'Ess Rudsby', email: 'ess.rudsby@elev.praktiska.se' },
-        { role: 'Medlemsansvarig', name: 'Elias Lennartsson', email: 'elias.lennartsson@elev.praktiska.se' },
-        { role: 'Biståndsansvarig', name: 'X', email: '' },
-      ].map((m, i) => ({ ...m, order: i }))
-    );
-    console.log('✔ Styrelsen inlagd i databasen');
-  }
-
+  // Inga exempelpersoner läggs in automatiskt. Styrelsen skapas av en
+  // administratör via den behörighetsskyddade adminpanelen.
+  
   // --- Första nyheten ---
   if ((await Post.countDocuments()) === 0) {
     await Post.create({

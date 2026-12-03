@@ -8,6 +8,8 @@ module.exports = function connectDB() {
     mongoose.set('strictQuery', true);
     connecting = mongoose
       .connect(process.env.MONGODB_URI, {
+        // Always use the intended application database, even if the URI ends in /test.
+        dbName: process.env.MONGODB_DATABASE || 'Webbplats',
         serverSelectionTimeoutMS: 10000,
         minPoolSize: 0,
         maxPoolSize: 1,
