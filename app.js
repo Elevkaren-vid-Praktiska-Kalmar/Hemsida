@@ -25,7 +25,7 @@ function ensureReady() {
   return ready;
 }
 
-module.exports = function create({ withSite = false } = {}) {
+module.exports = function create({ withSite = false, compress = true } = {}) {
   const app = express();
   app.ensureReady = ensureReady;
   app.set('trust proxy', 1);
@@ -44,7 +44,9 @@ module.exports = function create({ withSite = false } = {}) {
       crossOriginEmbedderPolicy: false,
     })
   );
-  app.use(compression());
+  // Cloudflare handles edge compression. Disable Express compression in the
+  // Worker because compressed Node HTTP responses are corrupted by the bridge.
+  if (compress) app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
@@ -72,7 +74,7 @@ module.exports = function create({ withSite = false } = {}) {
     app.use('/admin', authPage, express.static(path.join(ROOT, 'admin')));
     app.get('/nyheter/:slug', (req, res) => res.sendFile(path.join(ROOT, 'nyhet.html')));
     // Släpp bara igenom publika filer – aldrig server.js, .env, package.json m.m.
-    const allow = /^\/(?:[\w-]+(?:\.html)?|(?:css|js|images)\/[\w./-]+|robots\.txt)?$/;
+    const allow = /^\\/(?:[\\w-]+(?:\\.html)?|(?:css|js|images)\\/[\\w./-]+|robots\\.txt)?$/;
     app.use((req, res, next) => (allow.test(req.path) && !req.path.includes('..') ? next() : res.status(404).sendFile(path.join(ROOT, '404.html'))));
     app.use(express.static(ROOT, { extensions: ['html'], maxAge: '1h', dotfiles: 'ignore' }));
     app.use((req, res) => res.status(404).sendFile(path.join(ROOT, '404.html')));
