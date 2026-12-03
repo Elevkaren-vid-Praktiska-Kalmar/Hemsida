@@ -163,3 +163,46 @@ tbody tr{transition:background .15s}tbody tr:hover{background:#faf8f4}
 .analytics-list li strong{font-variant-numeric:tabular-nums}
 .analytics-footnote{max-width:900px;margin:18px 2px;color:var(--muted);font-size:.8rem;line-height:1.6}
 @media(max-width:760px){.analytics-stats,.analytics-columns{grid-template-columns:1fr}.analytics-live{flex-basis:100%;margin-left:0}}
+
+
+/* Inkorg – mejlkort, läsvy och säkra textbrytningar */
+.inbox-count{align-self:center;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font-size:.78rem}
+.inbox-toolbar{display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:var(--muted);font-size:.82rem}
+.inbox-toolbar select,.inbox-controls select{max-width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:.84rem}
+.inbox-list{display:grid;gap:9px;min-width:0}
+.inbox-item{width:100%;min-width:0;display:grid;grid-template-columns:46px minmax(0,1fr) 16px;gap:13px;align-items:start;padding:17px 18px;border:1px solid var(--line);border-radius:15px;background:#fff;color:var(--ink);text-align:left;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+.inbox-item:hover{transform:translateY(-2px);border-color:rgba(107,21,48,.3);box-shadow:0 12px 32px rgba(20,22,43,.07)}
+.inbox-item.is-unread{border-left:4px solid var(--wine-2);background:linear-gradient(90deg,rgba(107,21,48,.035),#fff 24%)}
+.inbox-item.is-urgent{border-color:rgba(185,52,52,.38)}
+.inbox-item[hidden]{display:none}
+.inbox-item__avatar{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:#f1eee8;color:var(--wine-2);font-weight:700}
+.inbox-item__main{display:grid;gap:5px;min-width:0}
+.inbox-item__line{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.inbox-item__line strong{overflow-wrap:anywhere;font-size:.92rem}
+.inbox-item__line time{flex:none;color:var(--muted);font-size:.72rem}
+.inbox-item__subject{overflow-wrap:anywhere;font-weight:650;font-size:.84rem}
+.inbox-item__preview{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;word-break:break-word;color:var(--muted);font-size:.79rem;line-height:1.5}
+.inbox-item__tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.inbox-tag{padding:3px 8px;border-radius:999px;background:#f0f0f3;color:#55596c;font-size:.66rem;font-weight:650}
+.inbox-tag.status-new{background:#fff0d9;color:#87500c}
+.inbox-tag.status-in_progress{background:#e8efff;color:#365b9d}
+.inbox-tag.status-answered{background:#e5f4ec;color:#24633d}
+.inbox-tag.status-closed{background:#eeeef1;color:#666}
+.inbox-tag.priority-high{background:#fff0d9;color:#87500c}
+.inbox-tag.priority-urgent{background:#ffe5e5;color:#a52d2d}
+.inbox-item__chevron{align-self:center;color:#8a8da0;font-size:1.5rem}
+.email-view{overflow:hidden;border:1px solid var(--line);border-radius:13px;background:#fff}
+.email-view__subject{padding:18px 20px;border-bottom:1px solid var(--line);font-size:1.05rem;font-weight:750;overflow-wrap:anywhere}
+.email-view__meta{display:grid;gap:9px;padding:15px 20px;border-bottom:1px solid var(--line);background:#faf9f7}
+.email-view__meta>div{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;font-size:.8rem}
+.email-view__meta strong{color:var(--muted);font-size:.74rem}
+.email-view__meta span,.email-view__meta a{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.email-view__body{padding:22px 20px;min-height:120px;max-height:42vh;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.75;font-size:.9rem}
+.inbox-controls{display:grid;gap:13px;margin-top:18px}
+.inbox-controls .field{display:grid;gap:6px}
+.inbox-controls select{width:100%}
+.verify-check{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #e8d8b7;border-radius:10px;background:#fffaf0;font-size:.8rem;line-height:1.5}
+.verify-check input{margin-top:3px}
+.inbox-actions{display:flex;flex-wrap:wrap;gap:8px}
+.inbox-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:640px){.inbox-item{grid-template-columns:38px minmax(0,1fr) 12px;padding:13px;gap:10px}.inbox-item__avatar{width:36px;height:36px}.inbox-item__line{align-items:flex-start;flex-direction:column;gap:2px}.inbox-item__line time{font-size:.68rem}.inbox-count{font-size:.68rem}.email-view__meta>div{grid-template-columns:1fr;gap:2px}.inbox-actions>*{flex:1 1 100%;text-align:center}}

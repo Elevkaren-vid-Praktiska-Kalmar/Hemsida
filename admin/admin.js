@@ -558,19 +558,94 @@
 
   routes.messages = async () => {
     const msgs = await api('/api/admin/messages');
-    view.innerHTML = `<div class="page-head"><div><h1>Meddelanden</h1><p class="muted">Meddelanden som skickats via kontaktformuläret.</p></div></div>
-      <section class="card">${msgs.length ? msgs.map((m) => `<div class="msg ${m.read ? '' : 'unread'}" data-id="${m._id}">
-        <div><strong>${esc(m.name)}</strong> · <a href="mailto:${esc(m.email)}">${esc(m.email)}</a> <span class="muted small">· ${fmt(m.createdAt)}</span></div>
-        ${m.subject ? `<div><em>${esc(m.subject)}</em></div>` : ''}<p>${esc(m.message)}</p>
-        <div class="actions" style="justify-content:flex-start"><a class="btn btn-sm" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: ' + (m.subject || 'Ditt meddelande'))}">Svara</a>
-        <button class="btn btn-sm" data-read="${m.read ? 0 : 1}">${m.read ? 'Markera som oläst' : 'Markera som läst'}</button><button class="btn btn-sm btn-danger" data-del>Radera</button></div></div>`).join('') : '<p class="muted">Inga meddelanden.</p>'}</section>`;
-    view.onclick = async (e) => {
-      const el = e.target.closest('.msg'); if (!el) return;
+    const statusLabels = { new: 'Nytt', in_progress: 'Pågår', answered: 'Besvarat', closed: 'Avslutat' };
+    const priorityLabels = { normal: 'Normal', high: 'Hög', urgent: 'Akut' };
+    const categoryLabels = { general: 'Allmänt', membership: 'Medlemskap', privacy: 'Integritet', technical: 'Teknik', other: 'Övrigt' };
+    const statusCounts = msgs.reduce((acc, item) => { acc[item.status || (item.read ? 'in_progress' : 'new')] = (acc[item.status || (item.read ? 'in_progress' : 'new')] || 0) + 1; return acc; }, {});
+    view.innerHTML = `<div class="page-head"><div><h1>Inkorg</h1><p class="muted">Kontaktformulär och begäranden om personuppgifter – öppna ett mejl för att läsa och hantera det.</p></div><div class="inbox-count">${msgs.length} meddelanden · ${statusCounts.new || 0} nya</div></div>
+      <div class="inbox-toolbar"><label for="inbox-filter">Visa</label><select id="inbox-filter"><option value="all">Alla meddelanden</option><option value="new">Nya</option><option value="in_progress">Pågående</option><option value="answered">Besvarade</option><option value="closed">Avslutade</option><option value="privacy">Integritetsbegäranden</option><option value="urgent">Akuta</option></select></div>
+      <section class="inbox-list" id="inbox-list">${msgs.length ? msgs.map((m) => {
+        const status = m.status || (m.read ? 'in_progress' : 'new');
+        const priority = m.priority || 'normal';
+        const category = m.category || 'general';
+        return `<button type="button" class="inbox-item ${m.read ? '' : 'is-unread'} ${priority === 'urgent' ? 'is-urgent' : ''}" data-open-message="${esc(m._id)}" data-status="${status}" data-category="${category}" data-priority="${priority}">
+          <span class="inbox-item__avatar" aria-hidden="true">${category === 'privacy' ? '◈' : esc((m.name || '?').trim().charAt(0).toUpperCase())}</span>
+          <span class="inbox-item__main"><span class="inbox-item__line"><strong>${esc(m.name)}</strong><time>${fmt(m.createdAt)}</time></span><span class="inbox-item__subject">${esc(m.subject || 'Inget ämne')}</span><span class="inbox-item__preview">${esc(m.message)}</span><span class="inbox-item__tags"><span class="inbox-tag status-${status}">${statusLabels[status] || 'Nytt'}</span><span class="inbox-tag">${categoryLabels[category] || 'Allmänt'}</span><span class="inbox-tag priority-${priority}">${priorityLabels[priority] || 'Normal'}</span></span></span>
+          <span class="inbox-item__chevron" aria-hidden="true">›</span>
+        </button>`;
+      }).join('') : '<div class="card"><p class="muted">Inkorgen är tom. Nya meddelanden dyker upp här.</p></div>'}</section>`;
+    const filter = $('#inbox-filter');
+    filter.addEventListener('change', () => {
+      $$('.inbox-item', view).forEach((item) => {
+        const value = filter.value;
+        item.hidden = value !== 'all' && item.dataset.status !== value && item.dataset.category !== value && item.dataset.priority !== value;
+      });
+    });
+    view.onclick = async (event) => {
+      const item = event.target.closest('[data-open-message]');
+      if (!item) return;
+      const message = msgs.find((entry) => entry._id === item.dataset.openMessage);
+      if (!message) return;
+      const currentStatus = message.status || (message.read ? 'in_progress' : 'new');
+      const isPrivacyAccess = message.category === 'privacy' && message.requestType === 'access';
+      const box = modal(message.category === 'privacy' ? 'Begäran om personuppgifter' : 'Meddelande', `
+        <div class="email-view">
+          <div class="email-view__subject">${esc(message.subject || 'Inget ämne')}</div>
+          <div class="email-view__meta"><div><strong>Från</strong><span>${esc(message.name)} · <a href="mailto:${esc(message.email)}">${esc(message.email)}</a></span></div><div><strong>Mottaget</strong><span>${fmt(message.createdAt)}</span></div>${message.category === 'privacy' ? `<div><strong>Begäran</strong><span>${esc(message.requestType || 'Övrig integritetsfråga')}</span></div>` : ''}</div>
+          <div class="email-view__body">${esc(message.message)}</div>
+        </div>
+        <div class="inbox-controls">
+          <div class="field"><label for="msg-status">Status</label><select id="msg-status"><option value="new" ${currentStatus === 'new' ? 'selected' : ''}>Nytt</option><option value="in_progress" ${currentStatus === 'in_progress' ? 'selected' : ''}>Pågår</option><option value="answered" ${currentStatus === 'answered' ? 'selected' : ''}>Besvarat</option><option value="closed" ${currentStatus === 'closed' ? 'selected' : ''}>Avslutat</option></select></div>
+          <div class="field"><label for="msg-priority">Prioritet</label><select id="msg-priority"><option value="normal" ${(message.priority || 'normal') === 'normal' ? 'selected' : ''}>Normal</option><option value="high" ${message.priority === 'high' ? 'selected' : ''}>Hög</option><option value="urgent" ${message.priority === 'urgent' ? 'selected' : ''}>Akut</option></select></div>
+          <div class="field"><label for="msg-category">Kategori</label><select id="msg-category"><option value="general" ${(message.category || 'general') === 'general' ? 'selected' : ''}>Allmänt</option><option value="membership" ${message.category === 'membership' ? 'selected' : ''}>Medlemskap</option><option value="privacy" ${message.category === 'privacy' ? 'selected' : ''}>Integritet</option><option value="technical" ${message.category === 'technical' ? 'selected' : ''}>Teknik</option><option value="other" ${message.category === 'other' ? 'selected' : ''}>Övrigt</option></select></div>
+          ${isPrivacyAccess ? `<label class="verify-check"><input id="msg-identity-verified" type="checkbox" ${message.identityVerified ? 'checked' : ''}> Jag har kontrollerat personens identitet separat och säkert</label><p class="muted small">Skapa inte ett registerutdrag förrän identiteten är kontrollerad. Vi sparar inte personliga besökshistoriker; medlemsuppgifter hanteras i eBas.</p>` : ''}
+          <div class="actions inbox-actions"><a class="btn btn-sm" href="mailto:${esc(message.email)}?subject=${encodeURIComponent('Re: ' + (message.subject || 'Ditt meddelande'))}">Svara via e-post</a><button type="button" class="btn btn-sm btn-primary" id="save-message">Spara ändringar</button>${isPrivacyAccess ? '<button type="button" class="btn btn-sm" id="export-message" ' + (message.identityVerified ? '' : 'disabled') + '>Skapa registerutdrag</button>' : ''}</div>
+        </div>`, true);
       try {
-        const r = e.target.closest('[data-read]');
-        if (r) { await api('/api/admin/messages/' + el.dataset.id, 'PATCH', { read: r.dataset.read === '1' }); routes.messages(); badgeUpdate(); }
-        if (e.target.closest('[data-del]') && confirm('Radera meddelandet?')) { await api('/api/admin/messages/' + el.dataset.id, 'DELETE'); routes.messages(); badgeUpdate(); }
-      } catch (er) { toast(er.message, true); }
+        if (!message.read) {
+          await api('/api/admin/messages/' + message._id, 'PATCH', { read: true });
+          message.read = true;
+          badgeUpdate();
+        }
+      } catch (error) { toast(error.message, true); }
+      const verified = $('#msg-identity-verified', box.el);
+      verified?.addEventListener('change', () => { const exportButton = $('#export-message', box.el); if (exportButton) exportButton.disabled = !verified.checked; });
+      $('#save-message', box.el).addEventListener('click', async (saveEvent) => {
+        const button = saveEvent.currentTarget;
+        button.disabled = true;
+        try {
+          const update = {
+            status: $('#msg-status', box.el).value,
+            priority: $('#msg-priority', box.el).value,
+            category: $('#msg-category', box.el).value,
+          };
+          if (verified) update.identityVerified = verified.checked;
+          await api('/api/admin/messages/' + message._id, 'PATCH', update);
+          toast('Mejlet har uppdaterats.');
+          box.close();
+          await routes.messages();
+        } catch (error) { toast(error.message, true); button.disabled = false; }
+      });
+      $('#export-message', box.el)?.addEventListener('click', async (exportEvent) => {
+        const button = exportEvent.currentTarget;
+        button.disabled = true;
+        try {
+          if (verified?.checked && !message.identityVerified) {
+            await api('/api/admin/messages/' + message._id, 'PATCH', { identityVerified: true });
+            message.identityVerified = true;
+          }
+          const data = await api('/api/admin/messages/' + message._id + '/export');
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'registerutdrag-' + new Date().toISOString().slice(0, 10) + '.json';
+          link.click();
+          URL.revokeObjectURL(url);
+          toast('Registerutdraget har skapats. Kontrollera innehållet innan det lämnas ut.');
+        } catch (error) { toast(error.message, true); }
+        button.disabled = false;
+      });
     };
   };
 
