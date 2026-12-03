@@ -23,12 +23,18 @@ const validInput = {
   co: '',
 };
 
-test('member input is normalized and validated before it reaches eBas', () => {
+test('member input is normalized and validated; optional personal number is kept when supplied', () => {
   const result = normalizeMemberInput(validInput);
   assert.equal(result.ok, true);
   assert.equal(result.member.socialsecuritynumber, '200801011234');
   assert.equal(result.member.email, 'alex@example.com');
   assert.equal(result.member.firstname, 'Alex');
+});
+
+test('personal number may be omitted and is excluded from the eBas payload', () => {
+  const result = normalizeMemberInput({ ...validInput, socialsecuritynumber: '' });
+  assert.equal(result.ok, true);
+  assert.equal(Object.hasOwn(result.member, 'socialsecuritynumber'), false);
 });
 
 test('invalid personal identity number is rejected without echoing the submitted value', () => {
@@ -38,10 +44,11 @@ test('invalid personal identity number is rejected without echoing the submitted
   assert.doesNotMatch(result.error, /not-a-number/);
 });
 
-test('required member fields and eBas gender IDs are validated', () => {
+test('required member fields, eBas gender IDs and allowed programs are validated', () => {
   assert.equal(normalizeMemberInput({ ...validInput, email: 'wrong' }).ok, false);
   assert.equal(normalizeMemberInput({ ...validInput, gender_id: '4' }).ok, false);
   assert.equal(normalizeMemberInput({ ...validInput, school_class: '' }).ok, false);
+  assert.equal(normalizeMemberInput({ ...validInput, education_program: 'Eget påhittat program' }).ok, false);
 });
 
 test('eBas payload includes the association and submission date but does not add persistence metadata', () => {
