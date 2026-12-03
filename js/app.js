@@ -151,27 +151,48 @@
       body: JSON.stringify(payload),
     }).catch(() => {});
   }
+  let analyticsListenersInstalled = false;
+  let analyticsActive = false;
+  let analyticsCurrentPath = '';
+  let analyticsStartedAt = 0;
+  let analyticsDurationSent = false;
+
+  function sendAnalyticsDuration() {
+    if (!analyticsActive || analyticsDurationSent) return;
+    const seconds = Math.floor((performance.now() - analyticsStartedAt) / 1000);
+    if (seconds >= 2) sendAnalytics({ type: 'duration', path: analyticsCurrentPath, seconds: Math.min(seconds, 3600) });
+    analyticsDurationSent = true;
+  }
+
   function startAnalytics() {
-    if (cookie('site_consent') !== 'all') return;
+    if (cookie('site_consent') !== 'all') {
+      analyticsActive = false;
+      return;
+    }
     makeAnalyticsId();
     if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/login')) return;
-    const path = location.pathname.slice(0, 180) || '/';
-    sendAnalytics({ type: 'pageview', path });
-    let started = performance.now();
-    let sent = false;
-    const sendDuration = () => {
-      if (sent) return;
-      const seconds = Math.floor((performance.now() - started) / 1000);
-      if (seconds >= 2) sendAnalytics({ type: 'duration', path, seconds: Math.min(seconds, 3600) });
-      sent = true;
-    };
+
+    analyticsActive = true;
+    analyticsCurrentPath = location.pathname.slice(0, 180) || '/';
+    analyticsStartedAt = performance.now();
+    analyticsDurationSent = false;
+    sendAnalytics({ type: 'pageview', path: analyticsCurrentPath });
+
+    if (analyticsListenersInstalled) return;
+    analyticsListenersInstalled = true;
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') sendDuration();
-      else { started = performance.now(); sent = false; }
+      if (document.visibilityState === 'hidden') {
+        sendAnalyticsDuration();
+        analyticsActive = false;
+      } else if (cookie('site_consent') === 'all') {
+        analyticsActive = true;
+        analyticsStartedAt = performance.now();
+        analyticsDurationSent = false;
+      }
     });
-    addEventListener('pagehide', sendDuration, { once: true });
+    addEventListener('pagehide', sendAnalyticsDuration);
     document.addEventListener('click', (event) => {
-      if (cookie('site_consent') !== 'all') return;
+      if (!analyticsActive || cookie('site_consent') !== 'all') return;
       const anchor = event.target.closest('a[href]');
       if (!anchor || anchor.hasAttribute('data-no-track')) return;
       try {
@@ -180,7 +201,7 @@
         if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/login')) return;
         if (url.origin === location.origin && url.pathname === location.pathname && url.hash) return;
         const target = url.origin === location.origin ? url.pathname : url.hostname + url.pathname;
-        sendAnalytics({ type: 'click', path, target: target.slice(0, 220) });
+        sendAnalytics({ type: 'click', path: analyticsCurrentPath, target: target.slice(0, 220) });
       } catch {}
     });
   }
