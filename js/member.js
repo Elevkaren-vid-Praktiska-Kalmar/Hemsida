@@ -6,7 +6,10 @@
   const shell = $('#member-form-shell');
   const openButton = $('#open-member-form');
   const closeButton = $('#member-close');
-  if (!form || !shell || !openButton || !closeButton) return;
+  const disabledNotice = $('#member-disabled-notice');
+  const lookupButton = $('#member-lookup');
+  const lookupMessage = $('#member-lookup-message');
+  if (!form || !shell || !openButton || !closeButton || !disabledNotice) return;
 
   const steps = [...form.querySelectorAll('[data-member-step]')];
   const progress = $('#member-progress-fill');
@@ -16,19 +19,17 @@
   const nextButton = $('#member-next');
   const backButton = $('#member-back');
   const submitButton = $('#member-submit');
-  let currentStep = 1;
 
+  let registrationEnabled = true;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   function showStep(number) {
-    currentStep = number;
     steps.forEach((step) => {
       const active = Number(step.dataset.memberStep) === number;
       if (active) {
         step.hidden = false;
         step.classList.remove('is-active');
-        // Restart the entrance animation whenever the user changes step.
         void step.offsetWidth;
         step.classList.add('is-active');
       } else {
@@ -45,10 +46,9 @@
 
   function validateStep(number) {
     const activeStep = steps.find((step) => Number(step.dataset.memberStep) === number);
-    const fields = [...activeStep.querySelectorAll('input, select, textarea')];
-    for (const field of fields) {
+    for (const field of activeStep.querySelectorAll('input, select, textarea')) {
       if (!field.checkValidity()) {
-        if (number !== currentStep) showStep(number);
+        if (number === 2) showStep(2);
         field.reportValidity();
         field.focus({ preventScroll: true });
         return false;
@@ -61,10 +61,21 @@
     shell.classList.add('is-open');
     shell.setAttribute('aria-hidden', 'false');
     document.body.classList.add('member-modal-open');
+
+    if (!registrationEnabled) {
+      form.hidden = true;
+      success.hidden = true;
+      disabledNotice.hidden = false;
+      shell.setAttribute('aria-labelledby', 'member-disabled-title');
+      requestAnimationFrame(() => closeButton.focus({ preventScroll: true }));
+      return;
+    }
+
+    disabledNotice.hidden = true;
+    shell.setAttribute('aria-labelledby', form.hidden ? 'member-success-title' : 'member-dialog-title');
     if (!form.hidden && success.hidden) showStep(1);
     requestAnimationFrame(() => {
-      const target = form.hidden ? closeButton : $('#member-firstname');
-      target.focus({ preventScroll: true });
+      (form.hidden ? closeButton : $('#member-firstname')).focus({ preventScroll: true });
     });
   }
 
@@ -76,6 +87,7 @@
     openButton.focus({ preventScroll: true });
   }
 
+  openButton.disabled = true;
   openButton.addEventListener('click', openModal);
   closeButton.addEventListener('click', closeModal);
   shell.querySelector('[data-member-close].member-modal-backdrop').addEventListener('click', closeModal);
@@ -103,6 +115,12 @@
     }
   });
 
+  lookupButton?.addEventListener('click', () => {
+    if (!lookupMessage) return;
+    lookupMessage.textContent = 'Automatisk uppslagning via personnummer är ännu inte tillgänglig i den dokumenterade eBas-API-kopplingen. Vi skickar inte ditt personnummer till någon okänd tjänst. Fyll i namnuppgifterna manuellt eller använd eBas-länken.';
+    lookupMessage.hidden = false;
+  });
+
   nextButton.addEventListener('click', () => {
     if (validateStep(1)) showStep(2);
   });
@@ -110,7 +128,7 @@
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!validateStep(1) || !validateStep(2)) return;
+    if (!registrationEnabled || !validateStep(1) || !validateStep(2)) return;
 
     errorBox.hidden = true;
     submitButton.disabled = true;
@@ -127,6 +145,12 @@
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.ok !== true) {
+        if (response.status === 503 && result.websiteRegistrationEnabled === false) {
+          registrationEnabled = false;
+          form.hidden = true;
+          disabledNotice.hidden = false;
+          shell.setAttribute('aria-labelledby', 'member-disabled-title');
+        }
         throw new Error(result.error || 'Det gick inte att skicka registreringen.');
       }
       form.hidden = true;
@@ -134,27 +158,46 @@
       shell.setAttribute('aria-labelledby', 'member-success-title');
       shell.classList.add('is-complete');
       form.reset();
-      success.querySelector('h2')?.focus({ preventScroll: true });
+      $('#member-success-title')?.focus({ preventScroll: true });
     } catch (error) {
       errorBox.textContent = error.message || 'Det gick inte att nå eBas just nu. Prova igen eller använd eBas vanliga registreringssida.';
-      errorBox.hidden = false;
-      errorBox.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
+      if (!disabledNotice.hidden) errorBox.hidden = true;
+      else {
+        errorBox.hidden = false;
+        errorBox.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
+      }
     } finally {
       submitButton.disabled = false;
       submitButton.textContent = 'Skicka till eBas';
     }
   });
 
-  // Keep the hosted eBas option in sync with the link configured by an admin.
+  // Sync availability and the hosted eBas URL from the public, no-store settings endpoint.
   fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' })
-    .then((response) => response.ok ? response.json() : null)
-    .then((settings) => {
-      if (!settings?.memberLink) return;
-      const link = new URL(settings.memberLink, location.origin);
-      if (link.protocol !== 'https:') return;
-      document.querySelectorAll('[data-member-link]').forEach((anchor) => {
-        anchor.href = link.href;
-      });
+    .then((response) => {
+      if (!response.ok) throw new Error('Kunde inte läsa registreringsinställningarna.');
+      return response.json();
     })
-    .catch(() => {});
+    .then((settings) => {
+      registrationEnabled = settings.websiteRegistrationEnabled !== false;
+      if (settings.memberLink) {
+        const link = new URL(settings.memberLink, location.origin);
+        if (link.protocol === 'https:') {
+          document.querySelectorAll('[data-member-link]').forEach((anchor) => {
+            anchor.href = link.href;
+          });
+        }
+      }
+      openButton.disabled = false;
+      openButton.setAttribute('aria-label', registrationEnabled
+        ? 'Registrera dig via webbplatsen'
+        : 'Webbregistreringen är avstängd. Visa information om eBas-registrering.');
+      openButton.classList.toggle('is-unavailable', !registrationEnabled);
+    })
+    .catch(() => {
+      registrationEnabled = false;
+      openButton.disabled = false;
+      openButton.classList.add('is-unavailable');
+      openButton.setAttribute('aria-label', 'Registreringsstatus kunde inte hämtas. Visa information om eBas-registrering.');
+    });
 })();
