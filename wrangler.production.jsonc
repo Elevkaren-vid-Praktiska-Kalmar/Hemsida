@@ -30,15 +30,5 @@
       "tag": "v1",
       "new_sqlite_classes": ["MongoDBConnection"]
     }
-  ],
-  "routes": [
-    {
-      "pattern": "praktiskaelevkaren.se",
-      "custom_domain": true
-    },
-    {
-      "pattern": "www.praktiskaelevkaren.se",
-      "custom_domain": true
-    }
   ]
 }
