@@ -7,6 +7,7 @@ const PERMISSION_KEYS = Object.freeze([
   'messages',
   'settings',
   'users',
+  'membership',
 ]);
 
 const permissionFields = Object.fromEntries(
