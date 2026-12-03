@@ -566,9 +566,15 @@
           <span class="mail-main"><strong>${esc(m.subject || kinds[m.kind] || 'Meddelande')}</strong><span>${esc(m.name)} · ${esc(m.email)}</span><small>${esc(kinds[m.kind] || 'Allmänt')} · ${fmt(m.createdAt)}</small></span>
           <span class="mail-meta"><span class="mail-status mail-status--${esc(m.status || 'new')}">${esc(statuses[m.status] || 'Nytt')}</span><span>⌄</span></span></button>
         <div class="mail-content" hidden><div class="mail-content__body">${esc(m.message)}</div>
-          ${m.kind && m.kind !== 'general' ? '<p class="mail-privacy-note">Integritetsärende: verifiera avsändarens identitet på ett proportionerligt sätt innan personuppgifter lämnas ut eller raderas. Svara manuellt via e-post när begäran har kontrollerats.</p>' : ''}
+          ${m.kind && m.kind !== 'general' ? '<p class="mail-privacy-note">Integritetsärende: kontrollera avsändarens identitet innan personuppgifter lämnas ut eller raderas.</p>' : ''}
+          ${m.kind === 'access' ? '<label class="mail-verify"><input type="checkbox" data-identity ' + (m.identityVerified ? 'checked' : '') + '> Jag har verifierat avsändarens identitet</label>' + (m.identityVerified ? '<a class="btn btn-sm" href="/api/admin/messages/' + m._id + '/export">Hämta registerutdrag</a>' : '<p class="hint">Registerutdrag låses upp när identiteten har verifierats.</p>') : ''}
           <div class="mail-controls"><label>Status <select data-status><option value="new" ${(m.status || 'new') === 'new' ? 'selected' : ''}>Nytt</option><option value="in_progress" ${m.status === 'in_progress' ? 'selected' : ''}>Pågår</option><option value="done" ${m.status === 'done' ? 'selected' : ''}>Klar</option></select></label>
             <a class="btn btn-sm btn-primary" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: ' + (m.subject || 'Ditt meddelande'))}">Svara via e-post</a>${m.kind === 'access' ? '<a class="btn btn-sm" href="/api/admin/data-export?email=' + encodeURIComponent(m.email) + '">Hämta registerutdrag</a>' : ''}<button class="btn btn-sm" data-read>${m.read ? 'Markera som oläst' : 'Markera som läst'}</button><button class="btn btn-sm btn-danger" data-del>Radera</button></div></div></article>`).join('') : '<section class="card"><p class="muted">Inkorgen är tom.</p></section>'}</section>`;
+    view.onchange = async (e) => {
+      const el = e.target.closest('.mail-card'); if (!el || !e.target.matches('[data-identity]')) return;
+      try { await api('/api/admin/messages/' + el.dataset.id, 'PATCH', { identityVerified: e.target.checked }); toast('Identitetskontrollen har sparats.'); routes.messages(); }
+      catch (er) { toast(er.message, true); }
+    };
     view.onclick = async (e) => {
       const el = e.target.closest('.mail-card'); if (!el) return;
       try {
