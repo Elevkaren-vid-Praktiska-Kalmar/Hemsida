@@ -52,7 +52,7 @@
       <article class="member-option reveal">
         <span class="member-option__number">01 / PÅ WEBBPLATSEN</span>
         <h3>Fyll i här</h3>
-        <p>Följ ett enkelt formulär i två steg. Uppgifterna skickas direkt till eBas och sparas inte i webbplatsens databas.</p>
+        <p>Följ ett smidigt formulär i två steg. Personnummer är frivilligt. Uppgifterna skickas direkt till eBas och sparas inte i webbplatsens databas.</p>
         <button class="btn btn-light btn-xl" id="open-member-form" type="button" aria-haspopup="dialog" aria-controls="member-form-shell">Registrera här</button>
       </article>
       <article class="member-option member-option--outline reveal" style="--d:.12s">
@@ -80,6 +80,13 @@
       <div class="member-modal-backdrop" data-member-close></div>
       <div class="member-modal-panel">
       <button class="member-modal-close" id="member-close" type="button" aria-label="Stäng registreringen" data-member-close>×</button>
+      <section class="member-disabled-notice" id="member-disabled-notice" hidden aria-labelledby="member-disabled-title">
+        <span class="member-disabled-notice__icon" aria-hidden="true">↗</span>
+        <span class="eyebrow">Medlemsregistrering</span>
+        <h2 id="member-disabled-title">Webbregistreringen är tillfälligt avstängd.</h2>
+        <p>Det går inte att registrera sig via vår webbplats just nu. Du kan fortfarande bli medlem genom att använda eBas vanliga registreringssida.</p>
+        <a class="btn btn-wine" data-member-link href="https://ebas.sverigeselevkarer.se/blimedlem/praktiska" target="_blank" rel="noopener noreferrer">Registrera dig via eBas ↗</a>
+      </section>
       <form class="member-form" id="member-form" novalidate>
         <div class="member-form__top">
           <div><span class="eyebrow">Medlemsregistrering</span><h2 id="member-dialog-title">Vi börjar med dig.</h2></div>
@@ -102,9 +109,31 @@
 
         <div class="member-step" data-member-step="2" hidden>
           <div class="member-fields member-fields--two">
-            <div class="field"><label for="member-ssn">Personnummer *</label><input id="member-ssn" name="socialsecuritynumber" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="ÅÅÅÅMMDD-XXXX" required><small>Personnumret skickas direkt till eBas. Det sparas inte av webbplatsen.</small></div>
-            <div class="field"><label for="member-gender">Könsalternativ i eBas *</label><select id="member-gender" name="gender_id" required><option value="">Välj alternativ</option><option value="1">Alternativ 1</option><option value="2">Alternativ 2</option><option value="3">Alternativ 3</option></select><small>Alternativen följer eBas numrering.</small></div>
-            <div class="field"><label for="member-program">Utbildningsprogram *</label><input id="member-program" name="education_program" maxlength="120" placeholder="Skriv programmets namn" required></div>
+            <div class="field">
+              <label for="member-ssn">Personnummer <span class="field-optional">(valfritt)</span></label>
+              <div class="member-lookup-row">
+                <input id="member-ssn" name="socialsecuritynumber" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="ÅÅÅÅMMDD-XXXX" aria-describedby="member-ssn-help member-lookup-message">
+                <button class="btn btn-outline-dark member-lookup-btn" type="button" id="member-lookup">Hämta uppgifter</button>
+              </div>
+              <small id="member-ssn-help">Du kan lämna personnumret tomt. Om du fyller i det skickas det direkt till eBas och sparas inte på webbplatsen.</small>
+              <p class="member-lookup-message" id="member-lookup-message" role="status" aria-live="polite" hidden></p>
+            </div>
+            <div class="field"><label for="member-gender">Kön *</label><select id="member-gender" name="gender_id" required><option value="">Välj kön</option><option value="1">Man</option><option value="2">Kvinna</option><option value="3">Annat</option></select></div>
+            <div class="field">
+              <label for="member-program">Utbildningsprogram *</label>
+              <select id="member-program" name="education_program" required>
+                <option value="">Välj ditt program</option>
+                <option>Barn- och fritidsprogrammet</option>
+                <option>Bygg- och anläggningsprogrammet</option>
+                <option>El- och energiprogrammet</option>
+                <option>Fordons- och transportprogrammet</option>
+                <option>Försäljnings- och serviceprogrammet</option>
+                <option>Introduktionsprogrammet</option>
+                <option>Sjöfartsutbildningen</option>
+                <option>Vård- och omsorgsprogrammet</option>
+                <option>VVS- och fastighetsprogrammet</option>
+              </select>
+            </div>
             <div class="field"><label for="member-year">Årskurs *</label><select id="member-year" name="education_year" required><option value="">Välj årskurs</option><option value="1">År 1</option><option value="2">År 2</option><option value="3">År 3</option></select></div>
             <div class="field"><label for="member-class">Klass *</label><input id="member-class" name="school_class" maxlength="40" placeholder="Exempel: BA23" required></div>
             <div class="field"><label for="member-co">c/o (valfritt)</label><input id="member-co" name="co" maxlength="120" autocomplete="off"></div>

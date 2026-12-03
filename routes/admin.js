@@ -283,7 +283,10 @@ router.get(
   requirePermission('membership'),
   h(async (req, res) => {
     const settings = await Setting.get();
-    res.json({ memberLink: settings.memberLink });
+    res.json({
+      memberLink: settings.memberLink,
+      websiteRegistrationEnabled: settings.websiteRegistrationEnabled !== false,
+    });
   })
 );
 
@@ -294,9 +297,16 @@ router.put(
     const settings = await Setting.get();
     const url = safeUrl(req.body.memberLink);
     if (!url) return res.status(400).json({ error: 'Länken till eBas måste börja med https://' });
+    if (typeof req.body.websiteRegistrationEnabled !== 'boolean') {
+      return res.status(400).json({ error: 'Välj om webbregistreringen ska vara på eller av.' });
+    }
     settings.memberLink = url;
+    settings.websiteRegistrationEnabled = req.body.websiteRegistrationEnabled;
     await settings.save();
-    res.json({ memberLink: settings.memberLink });
+    res.json({
+      memberLink: settings.memberLink,
+      websiteRegistrationEnabled: settings.websiteRegistrationEnabled,
+    });
   })
 );
 

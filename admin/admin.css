@@ -129,3 +129,16 @@ tbody tr{transition:background .15s}tbody tr:hover{background:#faf8f4}
 .permission-choice small{font-size:.75rem;line-height:1.4;color:var(--muted)}
 .permission-note{padding:13px 15px;border-radius:10px;background:#f7f4ee;color:#555064;font-size:.86rem}
 @media(max-width:650px){.permission-grid{grid-template-columns:1fr}.users-intro{align-items:flex-start}.users-table-wrap td{min-width:130px}.users-table-wrap td:last-child{min-width:95px}}
+
+
+/* Membership registration switch */
+.membership-toggle{display:flex;align-items:center;gap:14px;cursor:pointer;padding:14px 0}
+.membership-toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.membership-toggle__track{display:flex;align-items:center;flex:0 0 48px;width:48px;height:28px;padding:4px;border-radius:99px;background:#aeb3c2;transition:background .22s ease}
+.membership-toggle__track span{display:block;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .22s ease}
+.membership-toggle input:checked + .membership-toggle__track{background:#2f7655}
+.membership-toggle input:checked + .membership-toggle__track span{transform:translateX(20px)}
+.membership-toggle input:focus-visible + .membership-toggle__track{outline:3px solid rgba(107,21,48,.3);outline-offset:3px}
+.membership-toggle__copy{display:grid;gap:4px}
+.membership-toggle__copy strong{font-weight:700}
+.membership-toggle__copy small{color:var(--muted,#6b7084);font-size:.84rem;line-height:1.45}

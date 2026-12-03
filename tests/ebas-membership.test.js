@@ -23,12 +23,20 @@ const validInput = {
   co: '',
 };
 
-test('member input is normalized and validated before it reaches eBas', () => {
+test('member input is normalized and validated; optional personal number is kept when supplied', () => {
   const result = normalizeMemberInput(validInput);
   assert.equal(result.ok, true);
   assert.equal(result.member.socialsecuritynumber, '200801011234');
   assert.equal(result.member.email, 'alex@example.com');
   assert.equal(result.member.firstname, 'Alex');
+});
+
+test('personal number may be omitted and is excluded from the eBas payload', () => {
+  const result = normalizeMemberInput({ ...validInput, socialsecuritynumber: '' });
+  assert.equal(result.ok, true);
+  assert.equal(Object.hasOwn(result.member, 'socialsecuritynumber'), false);
+  const payload = buildEbasPayload(result.member, { apiKey: 'test-secret', associationNumber: 'F260052-6' });
+  assert.equal(Object.hasOwn(payload, 'socialsecuritynumber'), false);
 });
 
 test('invalid personal identity number is rejected without echoing the submitted value', () => {
@@ -38,10 +46,11 @@ test('invalid personal identity number is rejected without echoing the submitted
   assert.doesNotMatch(result.error, /not-a-number/);
 });
 
-test('required member fields and eBas gender IDs are validated', () => {
+test('required member fields, eBas gender IDs and allowed programs are validated', () => {
   assert.equal(normalizeMemberInput({ ...validInput, email: 'wrong' }).ok, false);
   assert.equal(normalizeMemberInput({ ...validInput, gender_id: '4' }).ok, false);
   assert.equal(normalizeMemberInput({ ...validInput, school_class: '' }).ok, false);
+  assert.equal(normalizeMemberInput({ ...validInput, education_program: 'Eget påhittat program' }).ok, false);
 });
 
 test('eBas payload includes the association and submission date but does not add persistence metadata', () => {
@@ -106,6 +115,15 @@ test('missing API secret disables web registration without attempting a network 
   });
   assert.equal(result.unavailable, true);
   assert.equal(called, false);
+});
+
+test('public membership registration has a server-side admin-controlled off switch', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
+  assert.match(source, /settings\.websiteRegistrationEnabled === false/);
+  assert.match(source, /websiteRegistrationEnabled: false/);
+  const admin = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
+  assert.match(admin, /requirePermission\('membership'\)/);
+  assert.match(admin, /settings\.websiteRegistrationEnabled = req\.body\.websiteRegistrationEnabled/);
 });
 
 test('public membership proxy does not write member submissions to database models', () => {

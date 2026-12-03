@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const schema = new mongoose.Schema({
   key: { type: String, default: 'site', unique: true },
   memberLink: { type: String, default: 'https://ebas.sverigeselevkarer.se/blimedlem/praktiska' },
+  websiteRegistrationEnabled: { type: Boolean, default: true },
   heroTitle: { type: String, default: 'Vi gör skoltiden bättre.' },
   heroSubtitle: {
     type: String,
