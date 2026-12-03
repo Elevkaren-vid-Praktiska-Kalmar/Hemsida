@@ -223,6 +223,12 @@
     if (!['all', 'essential'].includes(current)) render();
     const settings = document.getElementById('cookie-settings');
     settings?.addEventListener('click', render);
+    document.addEventListener('click', (event) => {
+      if (event.target.closest('[data-open-cookie-settings]')) {
+        event.preventDefault();
+        render();
+      }
+    });
     if (current === 'all') {
       makeAnalyticsId();
       loadTalkSilo();
