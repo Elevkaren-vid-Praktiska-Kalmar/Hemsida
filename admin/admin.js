@@ -400,7 +400,7 @@
       view.innerHTML = '<section class="card"><h2>Ingen åtkomst</h2><p class="muted">Ditt konto har ännu inte fått behörighet till något avsnitt. Kontakta huvudadministratören.</p></section>';
       return;
     }
-    $('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === (name === 'editor' ? 'posts' : name)));
+    $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === (name === 'editor' ? 'posts' : name)));
     $('#side').classList.remove('open');
     view.onclick = null;
     view.innerHTML = '<p class="muted">Laddar…</p>';
@@ -412,7 +412,7 @@
   async function loadMe() {
     me = await api('/api/auth/me');
     $('#me').textContent = me.email;
-    $('[data-permission]').forEach((link) => { link.hidden = !hasPermission(link.dataset.permission); });
+    $$('[data-permission]').forEach((link) => { link.hidden = !hasPermission(link.dataset.permission); });
     document.body.classList.add('ready');
   }
   $('#logout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); location.href = '/login.html'; };
