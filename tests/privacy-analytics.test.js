@@ -75,3 +75,12 @@ test('third-party chat is not embedded directly in public pages', () => {
   }
   assert.match(read('js/app.js'), /script\.dataset\.talksiloConsent = 'true'/);
 });
+
+
+test('privacy policy routes remain accessible before cookie consent is chosen', () => {
+  const js = read('js/app.js');
+  assert.ok(js.includes("'/integritet.html'"));
+  assert.ok(js.includes("'/privacy-policy.html'"));
+  assert.ok(js.includes('if (!isPrivacyPage &&'));
+  assert.ok(js.includes("settings?.addEventListener('click', render)"));
+});
