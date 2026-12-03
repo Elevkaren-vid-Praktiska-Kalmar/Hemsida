@@ -231,6 +231,7 @@
         </div>`;
       document.body.appendChild(backdrop);
       document.body.appendChild(panel);
+      Array.from(document.body.children).forEach((element) => { if (element !== panel && element !== backdrop) element.inert = true; });
       document.body.classList.add('cookie-consent-open');
       panel.querySelectorAll('[data-consent]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -246,6 +247,7 @@
           }
           panel.classList.add('is-hiding'); backdrop.classList.add('is-hiding');
           document.body.classList.remove('cookie-consent-open');
+          Array.from(document.body.children).forEach((element) => { if (element !== panel && element !== backdrop) element.inert = false; });
           setTimeout(() => { panel.remove(); backdrop.remove(); }, 300);
         });
       });
