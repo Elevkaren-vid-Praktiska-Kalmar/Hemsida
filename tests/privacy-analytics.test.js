@@ -95,3 +95,14 @@ test('third-party chat is not embedded directly in public pages', () => {
   }
   assert.match(read('js/app.js'), /script\.dataset\.talksiloConsent = 'true'/);
 });
+
+
+test('personal-data export requires an explicit identity verification flag', () => {
+  const route = read('routes/admin.js');
+  const model = read('models/Message.js');
+  const ui = read('admin/admin.js');
+  assert.match(route, /messages\/:id\/export/);
+  assert.match(route, /identityVerified !== true/);
+  assert.match(model, /identityVerified: \{ type: Boolean, default: false \}/);
+  assert.match(ui, /data-identity/);
+});
