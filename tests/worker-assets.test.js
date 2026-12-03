@@ -112,7 +112,7 @@ test('board add-person button is available before the members-list request compl
   const board = source.slice(start, end);
   const renderButton = board.indexOf('id="add"');
   const bindButton = board.indexOf("$('#add').onclick = () => open();");
-  const fetchList = board.indexOf("await api('/api/admin/members')");
+  const fetchList = board.indexOf("await api('/api/board')");
   assert.ok(renderButton >= 0, 'board add button should be rendered');
   assert.ok(bindButton > renderButton, 'board add button should be wired after render');
   assert.ok(fetchList > bindButton, 'the list request must not block button rendering or wiring');
