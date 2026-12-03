@@ -60,3 +60,18 @@ test('privacy and terms pages exist and identify the association', () => {
   assert.match(privacy, /site_analytics_id/);
   assert.match(privacy, /730 dagar|två år/i);
 });
+
+test('membership notice pauses its timer while hovered or keyboard-focused', () => {
+  const source = read('js/app.js');
+  assert.match(source, /membership-status-toast/);
+  assert.match(source, /pointerenter', pause/);
+  assert.match(source, /pointerleave', resume/);
+  assert.match(source, /focusin', pause/);
+});
+
+test('third-party chat is not embedded directly in public pages', () => {
+  for (const file of ['index.html', 'nyheter.html', 'om-oss.html', 'kontakt.html', 'bli-medlem.html', 'nyhet.html']) {
+    assert.doesNotMatch(read(file), /talksilo\.com\/widget\.js/);
+  }
+  assert.match(read('js/app.js'), /script\.dataset\.talksiloConsent = 'true'/);
+});
