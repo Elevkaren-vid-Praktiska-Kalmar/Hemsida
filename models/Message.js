@@ -8,6 +8,7 @@ const schema = new mongoose.Schema(
     message: { type: String, required: true, maxlength: 5000 },
     kind: { type: String, enum: ['general', 'access', 'correction', 'deletion', 'other_privacy'], default: 'general' },
     status: { type: String, enum: ['new', 'in_progress', 'done'], default: 'new' },
+    identityVerified: { type: Boolean, default: false },
     read: { type: Boolean, default: false },
   },
   { timestamps: true }
