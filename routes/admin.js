@@ -423,15 +423,45 @@ router.put(
   })
 );
 
-/* ---------- Meddelanden ---------- */
-router.get('/messages', requirePermission('messages'), h(async (req, res) => res.json(await Message.find().sort({ createdAt: -1 }).limit(200))));
+/* ---------- Meddelanden och begäran om personuppgifter ---------- */
+router.get('/messages', requirePermission('messages'), h(async (req, res) => {
+  res.json(await Message.find().sort({ createdAt: -1 }).limit(200).lean());
+}));
 
 router.patch(
   '/messages/:id',
   requirePermission('messages'),
   h(async (req, res) => {
-    const m = await Message.findByIdAndUpdate(req.params.id, { read: !!req.body.read }, { new: true });
+    const update = {};
+    if (typeof req.body.read === 'boolean') update.read = req.body.read;
+    if (['new', 'in_progress', 'answered', 'closed'].includes(req.body.status)) update.status = req.body.status;
+    if (['normal', 'high', 'urgent'].includes(req.body.priority)) update.priority = req.body.priority;
+    if (['general', 'membership', 'privacy', 'technical', 'other'].includes(req.body.category)) update.category = req.body.category;
+    if (typeof req.body.identityVerified === 'boolean') update.identityVerified = req.body.identityVerified;
+    const m = await Message.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
     m ? res.json(m) : notFound(res);
+  })
+);
+
+router.get(
+  '/messages/:id/export',
+  requirePermission('messages'),
+  h(async (req, res) => {
+    const request = await Message.findById(req.params.id).lean();
+    if (!request || request.category !== 'privacy' || request.requestType !== 'access') return res.status(404).json({ error: 'Registerutdraget hittades inte.' });
+    if (!request.identityVerified) return res.status(403).json({ error: 'Identiteten måste kontrolleras och markeras som verifierad innan ett registerutdrag kan skapas.' });
+    const email = String(request.email || '').toLowerCase();
+    const related = await Message.find({ email, category: { $ne: 'privacy' } }).sort({ createdAt: 1 }).select('name email subject message createdAt category status').lean();
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      generatedAt: new Date().toISOString(),
+      association: 'Elevkåren vid Praktiska Gymnasiet Kalmar',
+      dataSubject: { name: request.name, email },
+      scope: 'Webbplatsens egna kontaktmeddelanden. Medlemsuppgifter i eBas hanteras av eBas. Statistik lagras som sammanställda dagsvärden och individuella analysuppgifter gallras inom 48 timmar.',
+      contactMessages: related,
+      privacyRequests: await Message.find({ email, category: 'privacy' }).sort({ createdAt: 1 }).select('subject requestType message createdAt status').lean(),
+      note: 'Kontrollera att svaret är fullständigt och att identiteten har verifierats på ett säkert sätt innan materialet lämnas till den registrerade.'
+    });
   })
 );
 
