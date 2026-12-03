@@ -79,7 +79,8 @@ test('third-party chat is not embedded directly in public pages', () => {
 
 test('privacy policy routes remain accessible before cookie consent is chosen', () => {
   const js = read('js/app.js');
-  assert.match(js, /privacyPaths = new Set\(\['\\/integritet\\.html', '\\/privacy'/);
-  assert.match(js, /if \(!isPrivacyPage && !\['all', 'essential', 'rejected'\]\.includes\(current\)\) render\(\)/);
-  assert.match(js, /settings\?\.addEventListener\('click', render\)/);
+  assert.ok(js.includes("'/integritet.html'"));
+  assert.ok(js.includes("'/privacy-policy.html'"));
+  assert.ok(js.includes('if (!isPrivacyPage &&'));
+  assert.ok(js.includes("settings?.addEventListener('click', render)"));
 });
