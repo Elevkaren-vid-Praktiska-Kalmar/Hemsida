@@ -29,13 +29,17 @@
     if (r.status === 401) { location.href = '/login.html'; throw new Error('Du är inte inloggad.'); }
     const contentType = r.headers.get('content-type') || 'okänd innehållstyp';
     const raw = await r.text();
+    const jsonText = raw.replace(/^\uFEFF/, '').trim();
     let j = {};
-    if (raw) {
-      try { j = JSON.parse(raw); }
+    if (jsonText) {
+      try { j = JSON.parse(jsonText); }
       catch {
         const detail = 'HTTP ' + r.status + ' (' + contentType + ')';
+        const signature = Array.from(raw.slice(0, 12))
+          .map((character) => character.codePointAt(0).toString(16))
+          .join(' ') || 'tomt svar';
         throw new Error(r.ok
-          ? 'API:et svarade inte med giltig JSON: ' + detail + '.'
+          ? 'API:et svarade inte med giltig JSON: ' + detail + '; ' + raw.length + ' tecken; startkodpunkter ' + signature + '.'
           : 'API-fel: ' + detail + '.');
       }
     }
