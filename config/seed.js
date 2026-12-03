@@ -46,8 +46,8 @@ module.exports = async function seed() {
   await Setting.get();
 
   // --- Styrelsen ---
-  // No sample members are inserted. The board is created by an administrator
-  // through the permission-protected admin panel.
+  // Inga exempelpersoner läggs in automatiskt. Styrelsen skapas av en
+  // administratör via den behörighetsskyddade adminpanelen.
   
   // --- Första nyheten ---
   if ((await Post.countDocuments()) === 0) {
