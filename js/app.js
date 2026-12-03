@@ -138,6 +138,9 @@
     script.dataset.talksiloConsent = 'true';
     document.body.appendChild(script);
   }
+  function unloadTalkSilo() {
+    document.querySelectorAll('script[data-talksilo-consent], iframe[src*="talksilo.com"], [id*="talksilo"], [class*="talksilo"]').forEach((element) => element.remove());
+  }
   function sendAnalytics(payload) {
     if (cookie('site_consent') !== 'all' || !cookie('site_analytics_id')) return;
     fetch('/api/analytics/event', {
@@ -212,6 +215,7 @@
             startAnalytics();
           } else {
             deleteCookie('site_analytics_id');
+            unloadTalkSilo();
           }
           panel.classList.add('is-hiding');
           setTimeout(() => panel.remove(), 300);
