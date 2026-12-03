@@ -25,7 +25,7 @@ function ensureReady() {
   return ready;
 }
 
-module.exports = function create({ withSite = false } = {}) {
+module.exports = function create({ withSite = false, compress = true } = {}) {
   const app = express();
   app.ensureReady = ensureReady;
   app.set('trust proxy', 1);
@@ -44,7 +44,9 @@ module.exports = function create({ withSite = false } = {}) {
       crossOriginEmbedderPolicy: false,
     })
   );
-  app.use(compression());
+  // Cloudflare handles edge compression. Disable Express compression in the
+  // Worker because compressed Node HTTP responses are corrupted by the bridge.
+  if (compress) app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 

@@ -13,7 +13,7 @@ export class MongoDBConnection extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
 
-    const app = createApp({ withSite: false });
+    const app = createApp({ withSite: false, compress: false });
     const server = createServer(app);
 
     // This is an internal Workers routing port, not a public network port.
@@ -21,13 +21,7 @@ export class MongoDBConnection extends DurableObject {
   }
 
   fetch(request) {
-    // Express compression and the Workers Node HTTP bridge can disagree about
-    // response encoding. Ask Express for identity so JSON reaches Fetch intact;
-    // Cloudflare can apply edge compression when returning the response.
-    const headers = new Headers(request.headers);
-    headers.set("accept-encoding", "identity");
-    const nodeRequest = new Request(request, { headers });
-    return handleAsNodeRequest(API_PORT, nodeRequest);
+    return handleAsNodeRequest(API_PORT, request);
   }
 }
 
