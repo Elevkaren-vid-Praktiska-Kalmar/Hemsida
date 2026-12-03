@@ -124,7 +124,7 @@ test('board add-person button is available before the members-list request compl
 test('Worker disables Express compression before passing API responses through the Node bridge', () => {
   const workerSource = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
   const appSource = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.match(workerSource, /createApp\(\{ withSite: false, compress: false \}\)/);
+  assert.match(workerSource, /createApp\(\{ withSite: false, compress: false, env \}\)/);
   assert.match(appSource, /if \(compress\) app\.use\(compression\(\)\)/);
   assert.doesNotMatch(workerSource, /accept-encoding/);
 });
