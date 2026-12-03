@@ -7,6 +7,7 @@ const Member = require('../models/Member');
 const Setting = require('../models/Setting');
 const Message = require('../models/Message');
 const { h, str, isEmail } = require('../utils');
+const { normalizeMemberInput, submitMemberToEbas } = require('../services/ebas');
 
 const published = () => ({ status: 'published', publishedAt: { $lte: new Date() } });
 
@@ -22,6 +23,41 @@ router.get(
 );
 
 router.get('/health', (req, res) => res.json({ ok: true }));
+
+// Membership details pass through this Worker to eBas and are never written to MongoDB.
+const membershipLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'För många registreringsförsök. Försök igen senare eller använd eBas direkt.' },
+});
+
+router.post(
+  '/membership/register',
+  membershipLimiter,
+  h(async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache', 'Referrer-Policy': 'no-referrer' });
+    if (req.body.website) return res.json({ ok: true }); // honeypot mot spam
+
+    const normalized = normalizeMemberInput(req.body);
+    if (!normalized.ok) return res.status(400).json({ error: normalized.error });
+
+    const env = req.app.locals.runtimeEnv || process.env;
+    const result = await submitMemberToEbas(normalized.member, {
+      apiKey: env.EBAS_API_KEY,
+      associationNumber: env.EBAS_ASSOCIATION_NUMBER,
+    });
+    if (!result.ok) {
+      return res.status(result.unavailable ? 503 : 502).json({
+        error: result.unavailable
+          ? 'Webbregistreringen är inte tillgänglig just nu. Använd eBas-registreringen i stället.'
+          : 'eBas kunde inte ta emot registreringen. Kontrollera uppgifterna eller använd eBas-registreringen.',
+      });
+    }
+    res.json({ ok: true });
+  })
+);
 
 router.get(
   '/settings',

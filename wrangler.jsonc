@@ -9,7 +9,8 @@
   "vars": {
     "ADMIN_EMAIL": "kontakt@praktiskaelevkaren.se",
     "ADMIN_NAME": "Administratör",
-    "COOKIE_SECURE": "true"
+    "COOKIE_SECURE": "true",
+    "EBAS_ASSOCIATION_NUMBER": "F260052-6"
   },
   "assets": {
     "directory": "./dist/",

@@ -279,9 +279,35 @@ router.delete(
 
 /* ---------- Inställningar ---------- */
 router.get(
+  '/membership',
+  requirePermission('membership'),
+  h(async (req, res) => {
+    const settings = await Setting.get();
+    res.json({ memberLink: settings.memberLink });
+  })
+);
+
+router.put(
+  '/membership',
+  requirePermission('membership'),
+  h(async (req, res) => {
+    const settings = await Setting.get();
+    const url = safeUrl(req.body.memberLink);
+    if (!url) return res.status(400).json({ error: 'Länken till eBas måste börja med https://' });
+    settings.memberLink = url;
+    await settings.save();
+    res.json({ memberLink: settings.memberLink });
+  })
+);
+
+router.get(
   '/settings',
   requirePermission('settings'),
-  h(async (req, res) => res.json(await Setting.get()))
+  h(async (req, res) => {
+    const settings = (await Setting.get()).toObject();
+    delete settings.memberLink;
+    res.json(settings);
+  })
 );
 
 router.put(
@@ -293,11 +319,6 @@ router.put(
     ['heroTitle', 'heroSubtitle', 'aboutText', 'contactEmail', 'phone', 'address'].forEach((k) => {
       if (b[k] !== undefined) s[k] = str(b[k], 1000);
     });
-    if (b.memberLink !== undefined) {
-      const url = safeUrl(b.memberLink);
-      if (!url) return res.status(400).json({ error: 'Länken till medlemsregistreringen måste börja med https://' });
-      s.memberLink = url;
-    }
     ['instagram', 'facebook', 'tiktok'].forEach((k) => {
       if (b[k] !== undefined) s[k] = b[k] === '' ? '' : safeUrl(b[k]);
     });

@@ -37,18 +37,81 @@
   <div class="container">
     <div class="section-head reveal"><div><span class="eyebrow">Så går det till</span><h2>Medlem på tre steg</h2></div></div>
     <div class="steps">
-      <div class="step reveal"><h3>Klicka på knappen</h3><p>Du skickas vidare till vår medlemsregistrering i eBas.</p></div>
-      <div class="step reveal" style="--d:.08s"><h3>Fyll i dina uppgifter</h3><p>Det tar bara någon minut att registrera sig.</p></div>
-      <div class="step reveal" style="--d:.16s"><h3>Välkommen!</h3><p>Du är nu medlem och en del av Elevkåren vid Praktiska Gymnasiet Kalmar.</p></div>
+      <div class="step reveal"><h3>Välj registreringssätt</h3><p>Fyll i formuläret här på webbplatsen eller gå direkt till eBas.</p></div>
+      <div class="step reveal" style="--d:.08s"><h3>Skicka uppgifterna</h3><p>Dina uppgifter skickas till eBas för medlemsregistrering.</p></div>
+      <div class="step reveal" style="--d:.16s"><h3>Granskning i eBas</h3><p>Elevkåren granskar nya registreringar i eBas innan de läggs till i medlemslistan.</p></div>
     </div>
   </div>
 </section>
 
-<section class="section section--dark cta">
-  <div class="container reveal">
-    <h2>Redo att vara med?</h2>
-    <p>Registreringen sker säkert via eBas, Sveriges Elevkårers system för medlemshantering.</p>
-    <a class="btn btn-light btn-xl" data-member-link href="https://ebas.sverigeselevkarer.se/blimedlem/praktiska" target="_blank" rel="noopener">BLI MEDLEM HÄR</a>
+<section class="section section--dark member-register" id="registrera">
+  <div class="container">
+    <div class="section-head reveal"><div><span class="eyebrow">Ditt medlemskap</span><h2>Välj hur du vill bli medlem.</h2></div></div>
+    <p class="member-intro reveal">Du kan registrera dig direkt här på webbplatsen eller använda eBas vanliga registreringssida. Båda vägarna skickar medlemsuppgifterna till eBas.</p>
+    <div class="member-options">
+      <article class="member-option reveal">
+        <span class="member-option__number">01 / PÅ WEBBPLATSEN</span>
+        <h3>Fyll i här</h3>
+        <p>Följ ett enkelt formulär i två steg. Uppgifterna skickas direkt till eBas och sparas inte i webbplatsens databas.</p>
+        <button class="btn btn-light btn-xl" id="open-member-form" type="button">Börja registrera dig</button>
+      </article>
+      <article class="member-option member-option--outline reveal" style="--d:.12s">
+        <span class="member-option__number">02 / VIA EBAS</span>
+        <h3>Använd eBas</h3>
+        <p>Öppna eBas vanliga medlemsregistrering och fyll i uppgifterna där.</p>
+        <a class="btn btn-outline btn-xl" data-member-link href="https://ebas.sverigeselevkarer.se/blimedlem/praktiska" target="_blank" rel="noopener noreferrer">Öppna eBas ↗</a>
+      </article>
+    </div>
+
+    <div class="member-form-shell" id="member-form-shell" aria-hidden="true">
+      <form class="member-form" id="member-form" novalidate>
+        <div class="member-form__top">
+          <div><span class="eyebrow">Medlemsregistrering</span><h2>Vi börjar med dig.</h2></div>
+          <span class="member-form__step" id="member-step-label">Steg 1 av 2</span>
+        </div>
+        <div class="member-progress" aria-hidden="true"><span id="member-progress-fill"></span></div>
+        <p class="member-form__note">Fyll i uppgifterna som de ska registreras i eBas. Fält markerade med * måste fyllas i.</p>
+        <label class="member-honeypot" aria-hidden="true">Lämna tomt<input name="website" tabindex="-1" autocomplete="off"></label>
+
+        <div class="member-step" data-member-step="1">
+          <div class="member-fields member-fields--two">
+            <div class="field"><label for="member-firstname">Förnamn *</label><input id="member-firstname" name="firstname" maxlength="80" autocomplete="given-name" required></div>
+            <div class="field"><label for="member-lastname">Efternamn *</label><input id="member-lastname" name="lastname" maxlength="80" autocomplete="family-name" required></div>
+            <div class="field"><label for="member-email">E-postadress *</label><input id="member-email" name="email" type="email" maxlength="200" autocomplete="email" required></div>
+            <div class="field"><label for="member-phone">Mobilnummer *</label><input id="member-phone" name="phone1" type="tel" maxlength="40" autocomplete="tel" required></div>
+            <div class="field member-fields__full"><label for="member-city">Ort *</label><input id="member-city" name="city" maxlength="100" autocomplete="address-level2" required></div>
+          </div>
+          <div class="member-form__actions"><button type="button" class="btn btn-light" id="member-next">Nästa steg →</button></div>
+        </div>
+
+        <div class="member-step" data-member-step="2" hidden>
+          <div class="member-fields member-fields--two">
+            <div class="field"><label for="member-ssn">Personnummer *</label><input id="member-ssn" name="socialsecuritynumber" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="ÅÅÅÅMMDD-XXXX" required><small>Personnumret skickas direkt till eBas. Det sparas inte av webbplatsen.</small></div>
+            <div class="field"><label for="member-gender">Könsalternativ i eBas *</label><select id="member-gender" name="gender_id" required><option value="">Välj alternativ</option><option value="1">Alternativ 1</option><option value="2">Alternativ 2</option><option value="3">Alternativ 3</option></select><small>Alternativen följer eBas numrering.</small></div>
+            <div class="field"><label for="member-program">Utbildningsprogram *</label><input id="member-program" name="education_program" maxlength="120" placeholder="Skriv programmets namn" required></div>
+            <div class="field"><label for="member-year">Årskurs *</label><select id="member-year" name="education_year" required><option value="">Välj årskurs</option><option value="1">År 1</option><option value="2">År 2</option><option value="3">År 3</option></select></div>
+            <div class="field"><label for="member-class">Klass *</label><input id="member-class" name="school_class" maxlength="40" placeholder="Exempel: BA23" required></div>
+            <div class="field"><label for="member-co">c/o (valfritt)</label><input id="member-co" name="co" maxlength="120" autocomplete="off"></div>
+          </div>
+          <div class="member-consent">
+            <p>Uppgifterna skickas till Sveriges Elevkårers eBas. Enligt informationen på eBas registreringssida kan medlemsuppgifter sparas av Sveriges Elevkårer i två år. Elevkårens webbplats sparar ingen kopia.</p>
+            <label><input type="checkbox" id="member-consent" required> <span>Jag har läst informationen och vill skicka mina uppgifter till eBas för medlemsregistrering. *</span></label>
+            <a data-member-link href="https://ebas.sverigeselevkarer.se/blimedlem/praktiska" target="_blank" rel="noopener noreferrer">Läs eBas information om personuppgifter ↗</a>
+          </div>
+          <div class="member-form__actions member-form__actions--between">
+            <button type="button" class="btn btn-outline" id="member-back">← Tillbaka</button>
+            <button type="submit" class="btn btn-light" id="member-submit">Skicka till eBas</button>
+          </div>
+        </div>
+        <p class="member-form__error" id="member-error" role="alert" hidden></p>
+      </form>
+      <div class="member-success" id="member-success" aria-live="polite" hidden>
+        <span class="member-success__icon">✓</span><span class="eyebrow">Klart</span>
+        <h2>Din registrering är skickad.</h2>
+        <p>eBas har tagit emot uppgifterna. Elevkåren granskar nya medlemsregistreringar i eBas innan de läggs till i medlemslistan.</p>
+        <a class="btn btn-light" data-member-link href="https://ebas.sverigeselevkarer.se/blimedlem/praktiska" target="_blank" rel="noopener noreferrer">Öppna eBas ↗</a>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -56,13 +119,14 @@
   <div class="container" style="max-width:860px">
     <div class="section-head"><div><span class="eyebrow">Vanliga frågor</span><h2>Frågor &amp; svar</h2></div></div>
     <details><summary>Vem kan bli medlem?</summary><p>Alla elever på Praktiska Gymnasiet Kalmar är välkomna att bli medlemmar.</p></details>
-    <details><summary>Hur registrerar jag mig?</summary><p>Klicka på knappen “BLI MEDLEM HÄR” och följ instruktionerna i eBas.</p></details>
+    <details><summary>Hur registrerar jag mig?</summary><p>Välj om du vill fylla i formuläret på webbplatsen eller öppna eBas vanliga registreringssida.</p></details>
     <details><summary>Jag har frågor om mitt medlemskap</summary><p>Hör av dig till vår medlemsansvarige eller via <a href="/kontakt.html">kontaktsidan</a> så hjälper vi dig.</p></details>
   </div>
 </section>
 </main>
 <div id="site-footer"></div>
 <script src="/js/app.js" defer></script>
+<script src="/js/member.js" defer></script>
 <!-- TalkSilo chat widget -->
 <script async
   src="https://talksilo.com/widget.js"

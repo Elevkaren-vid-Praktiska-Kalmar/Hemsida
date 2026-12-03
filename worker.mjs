@@ -13,7 +13,7 @@ export class MongoDBConnection extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
 
-    const app = createApp({ withSite: false, compress: false });
+    const app = createApp({ withSite: false, compress: false, env });
     const server = createServer(app);
 
     // This is an internal Workers routing port, not a public network port.
