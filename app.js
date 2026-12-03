@@ -25,8 +25,11 @@ function ensureReady() {
   return ready;
 }
 
-module.exports = function create({ withSite = false, compress = true } = {}) {
+module.exports = function create({ withSite = false, compress = true, env = process.env } = {}) {
   const app = express();
+  // Runtime bindings are passed explicitly by the Cloudflare Worker. Do not copy
+  // request data or secrets into persistent storage.
+  app.locals.runtimeEnv = env;
   app.ensureReady = ensureReady;
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
