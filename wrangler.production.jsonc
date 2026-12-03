@@ -33,12 +33,12 @@
   ],
   "routes": [
     {
-      "pattern": "praktiskaelevkaren.se",
-      "custom_domain": true
+      "pattern": "praktiskaelevkaren.se/*",
+      "zone_name": "praktiskaelevkaren.se"
     },
     {
-      "pattern": "www.praktiskaelevkaren.se",
-      "custom_domain": true
+      "pattern": "www.praktiskaelevkaren.se/*",
+      "zone_name": "praktiskaelevkaren.se"
     }
   ]
 }
