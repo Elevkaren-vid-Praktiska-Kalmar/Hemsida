@@ -12,7 +12,7 @@
     { key: 'dashboard', label: 'Översikt', hint: 'Se statistik och snabböversikt.' },
     { key: 'posts', label: 'Nyheter', hint: 'Skapa, ändra, publicera och radera nyheter.' },
     { key: 'board', label: 'Styrelsen', hint: 'Hantera personer och profilbilder.' },
-    { key: 'messages', label: 'Meddelanden', hint: 'Läsa, markera och radera kontaktmeddelanden.' },
+    { key: 'messages', label: 'Inkorg', hint: 'Öppna mejl, hantera status och besvara integritetsärenden.' },
     { key: 'settings', label: 'Inställningar', hint: 'Ändra webbplatsens texter, länkar och bilder.' },
     { key: 'users', label: 'Användare & behörigheter', hint: 'Skapa konton och dela ut de behörigheter du själv har.' },
     { key: 'membership', label: 'Medlemsregistrering', hint: 'Hantera eBas-länken, slå på eller av webbregistreringen och öppna eBas.' },
@@ -558,18 +558,28 @@
 
   routes.messages = async () => {
     const msgs = await api('/api/admin/messages');
-    view.innerHTML = `<div class="page-head"><div><h1>Meddelanden</h1><p class="muted">Meddelanden som skickats via kontaktformuläret.</p></div></div>
-      <section class="card">${msgs.length ? msgs.map((m) => `<div class="msg ${m.read ? '' : 'unread'}" data-id="${m._id}">
-        <div><strong>${esc(m.name)}</strong> · <a href="mailto:${esc(m.email)}">${esc(m.email)}</a> <span class="muted small">· ${fmt(m.createdAt)}</span></div>
-        ${m.subject ? `<div><em>${esc(m.subject)}</em></div>` : ''}<p>${esc(m.message)}</p>
-        <div class="actions" style="justify-content:flex-start"><a class="btn btn-sm" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: ' + (m.subject || 'Ditt meddelande'))}">Svara</a>
-        <button class="btn btn-sm" data-read="${m.read ? 0 : 1}">${m.read ? 'Markera som oläst' : 'Markera som läst'}</button><button class="btn btn-sm btn-danger" data-del>Radera</button></div></div>`).join('') : '<p class="muted">Inga meddelanden.</p>'}</section>`;
+    const kinds = { general: 'Allmänt', access: 'Registerutdrag', correction: 'Rättelse', deletion: 'Radering', other_privacy: 'Integritet' };
+    const statuses = { new: 'Nytt', in_progress: 'Pågår', done: 'Klar' };
+    view.innerHTML = `<div class="page-head"><div><h1>Inkorg</h1><p class="muted">Öppna mejl, följ upp ärenden och besvara integritetsförfrågningar.</p></div></div>
+      <section class="mail-list">${msgs.length ? msgs.map((m) => `<article class="mail-card ${m.read ? '' : 'unread'}" data-id="${m._id}">
+        <button type="button" class="mail-summary" data-open aria-expanded="false"><span class="mail-avatar">${esc((m.name || '?').slice(0,1).toUpperCase())}</span>
+          <span class="mail-main"><strong>${esc(m.subject || kinds[m.kind] || 'Meddelande')}</strong><span>${esc(m.name)} · ${esc(m.email)}</span><small>${esc(kinds[m.kind] || 'Allmänt')} · ${fmt(m.createdAt)}</small></span>
+          <span class="mail-meta"><span class="mail-status mail-status--${esc(m.status || 'new')}">${esc(statuses[m.status] || 'Nytt')}</span><span>⌄</span></span></button>
+        <div class="mail-content" hidden><div class="mail-content__body">${esc(m.message)}</div>
+          ${m.kind && m.kind !== 'general' ? '<p class="mail-privacy-note">Integritetsärende: verifiera avsändarens identitet på ett proportionerligt sätt innan personuppgifter lämnas ut eller raderas. Svara manuellt via e-post när begäran har kontrollerats.</p>' : ''}
+          <div class="mail-controls"><label>Status <select data-status><option value="new" ${(m.status || 'new') === 'new' ? 'selected' : ''}>Nytt</option><option value="in_progress" ${m.status === 'in_progress' ? 'selected' : ''}>Pågår</option><option value="done" ${m.status === 'done' ? 'selected' : ''}>Klar</option></select></label>
+            <a class="btn btn-sm btn-primary" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: ' + (m.subject || 'Ditt meddelande'))}">Svara via e-post</a><button class="btn btn-sm" data-read>${m.read ? 'Markera som oläst' : 'Markera som läst'}</button><button class="btn btn-sm btn-danger" data-del>Radera</button></div></div></article>`).join('') : '<section class="card"><p class="muted">Inkorgen är tom.</p></section>'}</section>`;
     view.onclick = async (e) => {
-      const el = e.target.closest('.msg'); if (!el) return;
+      const el = e.target.closest('.mail-card'); if (!el) return;
       try {
-        const r = e.target.closest('[data-read]');
-        if (r) { await api('/api/admin/messages/' + el.dataset.id, 'PATCH', { read: r.dataset.read === '1' }); routes.messages(); badgeUpdate(); }
-        if (e.target.closest('[data-del]') && confirm('Radera meddelandet?')) { await api('/api/admin/messages/' + el.dataset.id, 'DELETE'); routes.messages(); badgeUpdate(); }
+        if (e.target.closest('[data-open]')) {
+          const content = $('.mail-content', el), button = $('[data-open]', el);
+          content.hidden = !content.hidden; button.setAttribute('aria-expanded', String(!content.hidden));
+          if (!content.hidden && el.classList.contains('unread')) { await api('/api/admin/messages/' + el.dataset.id, 'PATCH', { read: true }); el.classList.remove('unread'); badgeUpdate(); }
+        }
+        if (e.target.closest('[data-status]')) { await api('/api/admin/messages/' + el.dataset.id, 'PATCH', { status: $('[data-status]', el).value }); toast('Status uppdaterad.'); routes.messages(); badgeUpdate(); }
+        if (e.target.closest('[data-read]')) { await api('/api/admin/messages/' + el.dataset.id, 'PATCH', { read: el.classList.contains('unread') }); routes.messages(); badgeUpdate(); }
+        if (e.target.closest('[data-del]') && confirm('Radera mejlet permanent?')) { await api('/api/admin/messages/' + el.dataset.id, 'DELETE'); toast('Mejlet raderades.'); routes.messages(); badgeUpdate(); }
       } catch (er) { toast(er.message, true); }
     };
   };
