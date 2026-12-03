@@ -152,3 +152,10 @@ test('MongoDB connects to Webbplats by default instead of the MongoDB test datab
   const source = fs.readFileSync(path.join(root, 'config/db.js'), 'utf8');
   assert.match(source, /dbName: process\.env\.MONGODB_DATABASE \|\| 'Webbplats'/);
 });
+
+test('new database does not seed placeholder board members; board is managed in admin UI', () => {
+  const source = fs.readFileSync(path.join(root, 'config/seed.js'), 'utf8');
+  assert.doesNotMatch(source, /require\(['"]\.\.\/models\/Member['"]\)/);
+  assert.doesNotMatch(source, /Member\.insertMany/);
+  assert.match(source, /board is created by an administrator/i);
+});
