@@ -40,6 +40,15 @@ router.post(
     res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache', 'Referrer-Policy': 'no-referrer' });
     if (req.body.website) return res.json({ ok: true }); // honeypot mot spam
 
+    const settings = await Setting.get();
+    if (settings.websiteRegistrationEnabled === false) {
+      return res.status(503).json({
+        error: 'Webbregistreringen är för närvarande avstängd. Registrera dig via eBas i stället.',
+        websiteRegistrationEnabled: false,
+        memberLink: settings.memberLink,
+      });
+    }
+
     const normalized = normalizeMemberInput(req.body);
     if (!normalized.ok) return res.status(400).json({ error: normalized.error });
 
@@ -63,6 +72,7 @@ router.get(
   '/settings',
   h(async (req, res) => {
     const s = (await Setting.get()).toObject();
+    res.set('Cache-Control', 'no-store');
     delete s._id;
     delete s.__v;
     delete s.key;
