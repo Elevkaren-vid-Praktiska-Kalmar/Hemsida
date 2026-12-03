@@ -93,3 +93,14 @@ test('paused registration notice is only shown on the membership page', () => {
   assert.match(memberPage, /id="open-member-form"/);
   assert.match(source, /if \(!registrationEnabled\)/);
 });
+
+
+test('paused registration corner notice is limited to the member page URL', () => {
+  const source = read('js/app.js');
+  assert.match(source, /currentPath !== '\/bli-medlem\.html'/);
+  assert.match(source, /membership-status-toast/);
+  const memberPage = read('bli-medlem.html');
+  assert.match(memberPage, /<body data-page="member">/);
+  const homePage = read('index.html');
+  assert.match(homePage, /<body data-page="home">/);
+});
