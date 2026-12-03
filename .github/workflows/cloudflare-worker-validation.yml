@@ -45,6 +45,24 @@ jobs:
           test -f dist/_redirects
           test -f dist/js/app.js
           test -f dist/admin/admin.js
+
+      - name: Verify the deployed admin asset contains the selector fix
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          for (const file of ['admin/admin.js', 'dist/admin/admin.js']) {
+            const source = fs.readFileSync(file, 'utf8');
+            for (const selector of ['[data-permission]', '[data-nav]']) {
+              if (!source.includes(`$$('${selector}')`)) {
+                throw new Error(`${file} is missing the multi-element selector for ${selector}`);
+              }
+              if (source.includes("$('" + selector + "').forEach")) {
+                throw new Error(`${file} contains a single-element querySelector iteration for ${selector}`);
+              }
+            }
+          }
+          console.log('Admin selectors are correct in source and built assets.');
+          NODE
           test ! -f dist/server.js
           test ! -f dist/app.js
           test ! -f dist/package.json
