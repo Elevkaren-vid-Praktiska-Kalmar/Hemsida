@@ -85,7 +85,7 @@ router.post(
     const day = now.toISOString().slice(0, 10);
     const visitorHash = analyticsKey(visitorId + ':' + day);
     const pathKey = analyticsKey(path);
-    const expiresAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1 + 730));
+    const expiresAt = new Date(now.getTime() + 730 * 24 * 60 * 60 * 1000);
     const shortExpiry = new Date(now.getTime() + 48 * 60 * 60 * 1000);
     const update = { $setOnInsert: { day, expiresAt }, $set: { updatedAt: now } };
 
