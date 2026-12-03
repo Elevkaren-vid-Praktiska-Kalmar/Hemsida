@@ -70,7 +70,8 @@
 
   /* ---------- Medlemsstatus och cookieval ---------- */
   function showMembershipStatus() {
-    if (document.body.dataset.page !== 'member' || S.websiteRegistrationEnabled !== false || document.getElementById('membership-status-toast')) return;
+    const currentPath = location.pathname.replace(/\\/+$/, '') || '/';
+    if (currentPath !== '/bli-medlem.html' || S.websiteRegistrationEnabled !== false || document.getElementById('membership-status-toast')) return;
     const toast = document.createElement('aside');
     toast.id = 'membership-status-toast';
     toast.className = 'membership-status-toast';
