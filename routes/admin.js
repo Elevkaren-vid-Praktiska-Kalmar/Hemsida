@@ -423,6 +423,18 @@ router.put(
   })
 );
 
+/* ---------- Export av personuppgifter efter identitetskontroll ---------- */
+router.get('/data-export', requirePermission('messages'), h(async (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 200) return res.status(400).json({ error: 'Ange en giltig e-postadress.' });
+  const [messages, boardEntries] = await Promise.all([
+    Message.find({ email }).sort({ createdAt: 1 }).select('name email subject message kind status createdAt updatedAt').lean(),
+    Member.find({ email }).sort({ createdAt: 1 }).select('name role email createdAt updatedAt').lean(),
+  ]);
+  res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache', 'Content-Disposition': 'attachment; filename="personuppgifter.json"' });
+  res.json({ generatedAt: new Date().toISOString(), requestedEmail: email, notice: 'Utdraget omfattar kontaktinkorgen och styrelseregistret. Kontrollera identiteten och komplettera manuellt med eventuella uppgifter i andra system innan utlämning.', contactMessages: messages, boardEntries });
+}));
+
 /* ---------- Meddelanden ---------- */
 router.get('/messages', requirePermission('messages'), h(async (req, res) => res.json(await Message.find().sort({ createdAt: -1 }).limit(200))));
 
