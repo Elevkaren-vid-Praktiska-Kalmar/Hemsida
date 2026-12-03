@@ -451,7 +451,8 @@ router.get(
     if (!request || request.category !== 'privacy' || request.requestType !== 'access') return res.status(404).json({ error: 'Registerutdraget hittades inte.' });
     if (!request.identityVerified) return res.status(403).json({ error: 'Identiteten måste kontrolleras och markeras som verifierad innan ett registerutdrag kan skapas.' });
     const email = String(request.email || '').toLowerCase();
-    const emailPattern = new RegExp('^' + email.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\    const related = await Message.find({ email, category: { $ne: 'privacy' } }).sort({ createdAt: 1 }).select('name email subject message createdAt category status').lean();') + '
+    const emailMatch = { $expr: { $eq: [{ $toLower: '$email' }, email] } };
+    const related = await Message.find({ ...emailMatch, category: { $ne: 'privacy' } }).sort({ createdAt: 1 }).select('name email subject message createdAt category status').lean();
     res.set('Cache-Control', 'no-store');
     res.json({
       generatedAt: new Date().toISOString(),
@@ -459,7 +460,7 @@ router.get(
       dataSubject: { name: request.name, email },
       scope: 'Webbplatsens egna kontaktmeddelanden. Medlemsuppgifter i eBas hanteras av eBas. Statistik lagras som sammanställda dagsvärden och individuella analysuppgifter gallras inom 48 timmar.',
       contactMessages: related,
-      privacyRequests: await Message.find({ email: emailPattern, category: 'privacy' }).sort({ createdAt: 1 }).select('subject requestType message createdAt status').lean(),
+      privacyRequests: await Message.find({ ...emailMatch, category: 'privacy' }).sort({ createdAt: 1 }).select('subject requestType message createdAt status').lean(),
       note: 'Kontrollera att svaret är fullständigt och att identiteten har verifierats på ett säkert sätt innan materialet lämnas till den registrerade.'
     });
   })
