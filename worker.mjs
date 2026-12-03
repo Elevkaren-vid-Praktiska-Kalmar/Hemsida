@@ -21,7 +21,13 @@ export class MongoDBConnection extends DurableObject {
   }
 
   fetch(request) {
-    return handleAsNodeRequest(API_PORT, request);
+    // Express compression and the Workers Node HTTP bridge can disagree about
+    // response encoding. Ask Express for identity so JSON reaches Fetch intact;
+    // Cloudflare can apply edge compression when returning the response.
+    const headers = new Headers(request.headers);
+    headers.set("accept-encoding", "identity");
+    const nodeRequest = new Request(request, { headers });
+    return handleAsNodeRequest(API_PORT, nodeRequest);
   }
 }
 
