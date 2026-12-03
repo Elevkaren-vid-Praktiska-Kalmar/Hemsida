@@ -19,8 +19,8 @@ test('only the API namespace is routed to the Durable Object', () => {
   assert.equal(isApiRequest('/'), false);
 });
 
-test('preview Worker is named hemsida and serves the built static assets', () => {
-  assert.equal(preview.name, 'hemsida');
+test('staging Worker is named hemsida-staging and serves the built static assets', () => {
+  assert.equal(preview.name, 'hemsida-staging');
   assert.equal(preview.main, 'worker.mjs');
   assert.equal(preview.assets.directory, './dist/');
   assert.equal(preview.assets.binding, 'ASSETS');
@@ -31,14 +31,14 @@ test('preview Worker is named hemsida and serves the built static assets', () =>
 });
 
 test('the SQLite-backed Durable Object class is bound and migrated in both environments', () => {
-  for (const config of [preview, production]) {
+  for (const [config, expectedName] of [[preview, 'hemsida-staging'], [production, 'hemsida']]) {
     assert.deepEqual(config.durable_objects.bindings, [
       { name: 'MONGODB_CONNECTION', class_name: 'MongoDBConnection' },
     ]);
     assert.deepEqual(config.migrations, [
       { tag: 'v1', new_sqlite_classes: ['MongoDBConnection'] },
     ]);
-    assert.equal(config.name, 'hemsida');
+    assert.equal(config.name, expectedName);
     assert.equal(config.assets.binding, 'ASSETS');
   }
 });
