@@ -53,7 +53,7 @@
         <span class="member-option__number">01 / PÅ WEBBPLATSEN</span>
         <h3>Fyll i här</h3>
         <p>Följ ett enkelt formulär i två steg. Uppgifterna skickas direkt till eBas och sparas inte i webbplatsens databas.</p>
-        <button class="btn btn-light btn-xl" id="open-member-form" type="button">Börja registrera dig</button>
+        <button class="btn btn-light btn-xl" id="open-member-form" type="button" aria-haspopup="dialog" aria-controls="member-form-shell">Registrera här</button>
       </article>
       <article class="member-option member-option--outline reveal" style="--d:.12s">
         <span class="member-option__number">02 / VIA EBAS</span>
@@ -63,10 +63,26 @@
       </article>
     </div>
 
-    <div class="member-form-shell" id="member-form-shell" aria-hidden="true">
+
+  </div>
+</section>
+
+<section class="section">
+  <div class="container" style="max-width:860px">
+    <div class="section-head"><div><span class="eyebrow">Vanliga frågor</span><h2>Frågor &amp; svar</h2></div></div>
+    <details><summary>Vem kan bli medlem?</summary><p>Alla elever på Praktiska Gymnasiet Kalmar är välkomna att bli medlemmar.</p></details>
+    <details><summary>Hur registrerar jag mig?</summary><p>Välj om du vill fylla i formuläret på webbplatsen eller öppna eBas vanliga registreringssida.</p></details>
+    <details><summary>Jag har frågor om mitt medlemskap</summary><p>Hör av dig till vår medlemsansvarige eller via <a href="/kontakt.html">kontaktsidan</a> så hjälper vi dig.</p></details>
+  </div>
+</section>
+</main>
+    <div class="member-form-shell" id="member-form-shell" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="member-dialog-title" tabindex="-1">
+      <div class="member-modal-backdrop" data-member-close></div>
+      <div class="member-modal-panel">
+      <button class="member-modal-close" id="member-close" type="button" aria-label="Stäng registreringen" data-member-close>×</button>
       <form class="member-form" id="member-form" novalidate>
         <div class="member-form__top">
-          <div><span class="eyebrow">Medlemsregistrering</span><h2>Vi börjar med dig.</h2></div>
+          <div><span class="eyebrow">Medlemsregistrering</span><h2 id="member-dialog-title">Vi börjar med dig.</h2></div>
           <span class="member-form__step" id="member-step-label">Steg 1 av 2</span>
         </div>
         <div class="member-progress" aria-hidden="true"><span id="member-progress-fill"></span></div>
@@ -107,23 +123,13 @@
       </form>
       <div class="member-success" id="member-success" aria-live="polite" hidden>
         <span class="member-success__icon">✓</span><span class="eyebrow">Klart</span>
-        <h2>Din registrering är skickad.</h2>
+        <h2 id="member-success-title" tabindex="-1">Din registrering är skickad.</h2>
         <p>eBas har tagit emot uppgifterna. Elevkåren granskar nya medlemsregistreringar i eBas innan de läggs till i medlemslistan.</p>
         <a class="btn btn-light" data-member-link href="https://ebas.sverigeselevkarer.se/blimedlem/praktiska" target="_blank" rel="noopener noreferrer">Öppna eBas ↗</a>
       </div>
+      </div>
     </div>
-  </div>
-</section>
 
-<section class="section">
-  <div class="container" style="max-width:860px">
-    <div class="section-head"><div><span class="eyebrow">Vanliga frågor</span><h2>Frågor &amp; svar</h2></div></div>
-    <details><summary>Vem kan bli medlem?</summary><p>Alla elever på Praktiska Gymnasiet Kalmar är välkomna att bli medlemmar.</p></details>
-    <details><summary>Hur registrerar jag mig?</summary><p>Välj om du vill fylla i formuläret på webbplatsen eller öppna eBas vanliga registreringssida.</p></details>
-    <details><summary>Jag har frågor om mitt medlemskap</summary><p>Hör av dig till vår medlemsansvarige eller via <a href="/kontakt.html">kontaktsidan</a> så hjälper vi dig.</p></details>
-  </div>
-</section>
-</main>
 <div id="site-footer"></div>
 <script src="/js/app.js" defer></script>
 <script src="/js/member.js" defer></script>
