@@ -139,7 +139,10 @@ function memberData(b) {
   return { name: str(b.name, 120), role: str(b.role, 120), email: isEmail(email) ? email : '', image: safeImage(b.image) };
 }
 
-router.get('/members', requirePermission('board'), h(async (req, res) => res.json(await Member.find().sort({ order: 1, createdAt: 1 }))));
+router.get('/members', requirePermission('board'), h(async (req, res) => {
+  const members = await Member.find().sort({ order: 1, createdAt: 1 }).lean();
+  res.json(Array.isArray(members) ? members : []);
+}));
 
 router.put(
   '/members/reorder',
