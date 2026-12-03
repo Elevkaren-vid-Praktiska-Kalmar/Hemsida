@@ -4,7 +4,9 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const form = $('#member-form');
   const shell = $('#member-form-shell');
-  if (!form || !shell) return;
+  const openButton = $('#open-member-form');
+  const closeButton = $('#member-close');
+  if (!form || !shell || !openButton || !closeButton) return;
 
   const steps = [...form.querySelectorAll('[data-member-step]')];
   const progress = $('#member-progress-fill');
@@ -16,18 +18,29 @@
   const submitButton = $('#member-submit');
   let currentStep = 1;
 
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
   function showStep(number) {
     currentStep = number;
     steps.forEach((step) => {
       const active = Number(step.dataset.memberStep) === number;
-      step.hidden = !active;
-      step.classList.toggle('is-active', active);
+      if (active) {
+        step.hidden = false;
+        step.classList.remove('is-active');
+        // Restart the entrance animation whenever the user changes step.
+        void step.offsetWidth;
+        step.classList.add('is-active');
+      } else {
+        step.classList.remove('is-active');
+        step.hidden = true;
+      }
     });
     progress.style.width = number === 1 ? '50%' : '100%';
     stepLabel.textContent = 'Steg ' + number + ' av 2';
     errorBox.hidden = true;
-    if (number === 2) $('#member-ssn').focus({ preventScroll: true });
-    else $('#member-firstname').focus({ preventScroll: true });
+    const target = number === 2 ? $('#member-ssn') : $('#member-firstname');
+    target?.focus({ preventScroll: true });
   }
 
   function validateStep(number) {
@@ -35,18 +48,59 @@
     const fields = [...activeStep.querySelectorAll('input, select, textarea')];
     for (const field of fields) {
       if (!field.checkValidity()) {
+        if (number !== currentStep) showStep(number);
         field.reportValidity();
+        field.focus({ preventScroll: true });
         return false;
       }
     }
     return true;
   }
 
-  $('#open-member-form').addEventListener('click', () => {
+  function openModal() {
     shell.classList.add('is-open');
     shell.setAttribute('aria-hidden', 'false');
-    showStep(1);
-    shell.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    document.body.classList.add('member-modal-open');
+    if (!form.hidden && success.hidden) showStep(1);
+    requestAnimationFrame(() => {
+      const target = form.hidden ? closeButton : $('#member-firstname');
+      target.focus({ preventScroll: true });
+    });
+  }
+
+  function closeModal() {
+    if (!shell.classList.contains('is-open')) return;
+    shell.classList.remove('is-open');
+    shell.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('member-modal-open');
+    openButton.focus({ preventScroll: true });
+  }
+
+  openButton.addEventListener('click', openModal);
+  closeButton.addEventListener('click', closeModal);
+  shell.querySelector('[data-member-close].member-modal-backdrop').addEventListener('click', closeModal);
+
+  document.addEventListener('keydown', (event) => {
+    if (!shell.classList.contains('is-open')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeModal();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const focusable = [...shell.querySelectorAll(focusableSelector)]
+      .filter((element) => !element.closest('[hidden]'));
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   });
 
   nextButton.addEventListener('click', () => {
@@ -79,10 +133,11 @@
       success.hidden = false;
       shell.classList.add('is-complete');
       form.reset();
+      success.querySelector('h2')?.focus({ preventScroll: true });
     } catch (error) {
       errorBox.textContent = error.message || 'Det gick inte att nå eBas just nu. Prova igen eller använd eBas vanliga registreringssida.';
       errorBox.hidden = false;
-      errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      errorBox.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
     } finally {
       submitButton.disabled = false;
       submitButton.textContent = 'Skicka till eBas';
