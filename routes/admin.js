@@ -10,6 +10,8 @@ const Member = require('../models/Member');
 const User = require('../models/User');
 const Setting = require('../models/Setting');
 const Message = require('../models/Message');
+const AnalyticsDaily = require('../models/AnalyticsDaily');
+const AnalyticsRecentEvent = require('../models/AnalyticsRecentEvent');
 const Media = require('../models/Media');
 
 router.use(requireAuth);
@@ -55,6 +57,89 @@ router.get(
       Post.find().sort({ updatedAt: -1 }).limit(5).select('title status publishedAt slug'),
     ]);
     res.json({ published, drafts, members, unread, users, recent });
+  })
+);
+
+
+/* ---------- Integritetsvänlig webbplatsstatistik ---------- */
+router.get(
+  '/analytics',
+  requirePermission('analytics'),
+  h(async (req, res) => {
+    const range = String(req.query.range || '7d');
+    const durations = { '24h': 24 * 60 * 60 * 1000, '7d': 7 * 86400000, '30d': 30 * 86400000, '1y': 365 * 86400000, '2y': 730 * 86400000 };
+    if (!Object.hasOwn(durations, range)) return res.status(400).json({ error: 'Ogiltigt tidsintervall.' });
+
+    const now = new Date();
+    const start = new Date(now.getTime() - durations[range]);
+    let pageViews = 0, uniqueVisitors = 0, totalDurationSeconds = 0, durationSamples = 0;
+    const pages = new Map(), links = new Map(), pageDurations = new Map();
+    let updatedAt = null;
+
+    if (range === '24h') {
+      const events = await AnalyticsRecentEvent.find({ createdAt: { $gte: start, $lte: now } })
+        .select('type visitorHash path target seconds createdAt')
+        .limit(25000).lean();
+      const visitors = new Set();
+      for (const event of events) {
+        if (!updatedAt || event.createdAt > updatedAt) updatedAt = event.createdAt;
+        if (event.type === 'pageview') {
+          pageViews++;
+          visitors.add(event.visitorHash);
+          pages.set(event.path, (pages.get(event.path) || 0) + 1);
+        } else if (event.type === 'click') {
+          links.set(event.target, (links.get(event.target) || 0) + 1);
+        } else if (event.type === 'duration') {
+          totalDurationSeconds += event.seconds || 0;
+          durationSamples++;
+          const current = pageDurations.get(event.path) || { seconds: 0, samples: 0 };
+          current.seconds += event.seconds || 0;
+          current.samples++;
+          pageDurations.set(event.path, current);
+        }
+      }
+      uniqueVisitors = visitors.size;
+    } else {
+      const fromDay = start.toISOString().slice(0, 10);
+      const toDay = now.toISOString().slice(0, 10);
+      const days = await AnalyticsDaily.find({ day: { $gte: fromDay, $lte: toDay } }).lean();
+      for (const day of days) {
+        pageViews += day.pageViews || 0;
+        uniqueVisitors += day.uniqueVisitors || 0;
+        totalDurationSeconds += day.totalDurationSeconds || 0;
+        durationSamples += day.durationSamples || 0;
+        if (!updatedAt || (day.updatedAt && day.updatedAt > updatedAt)) updatedAt = day.updatedAt;
+        for (const [key, count] of Object.entries(day.pageViewsByPath || {})) {
+          const label = day.pageLabels?.[key] || '/';
+          pages.set(label, (pages.get(label) || 0) + Number(count || 0));
+        }
+        for (const [key, count] of Object.entries(day.clicksByTarget || {})) {
+          const label = day.linkLabels?.[key] || 'Okänd länk';
+          links.set(label, (links.get(label) || 0) + Number(count || 0));
+        }
+        for (const [key, duration] of Object.entries(day.durationByPath || {})) {
+          const label = day.pageLabels?.[key] || '/';
+          const current = pageDurations.get(label) || { seconds: 0, samples: 0 };
+          current.seconds += Number(duration?.seconds || 0);
+          current.samples += Number(duration?.samples || 0);
+          pageDurations.set(label, current);
+        }
+      }
+    }
+
+    const top = (map) => [...map.entries()].map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count).slice(0, 8);
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      range, pageViews, uniqueVisitors,
+      visitorMetric: range === '24h' ? 'unika webbläsare (uppskattning)' : 'unika webbläsare per dag, summerat',
+      averageDurationSeconds: durationSamples ? Math.round(totalDurationSeconds / durationSamples) : 0,
+      averageDurationByPage: [...pageDurations.entries()].map(([label, value]) => ({ label, seconds: value.samples ? Math.round(value.seconds / value.samples) : 0, samples: value.samples })).sort((a, b) => b.samples - a.samples).slice(0, 8),
+      topPages: top(pages),
+      topLinks: top(links),
+      updatedAt,
+      refreshedAt: now,
+    });
   })
 );
 

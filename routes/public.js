@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const Media = require('../models/Media');
 const rateLimit = require('express-rate-limit');
@@ -6,6 +7,9 @@ const Post = require('../models/Post');
 const Member = require('../models/Member');
 const Setting = require('../models/Setting');
 const Message = require('../models/Message');
+const AnalyticsDaily = require('../models/AnalyticsDaily');
+const AnalyticsVisitorDay = require('../models/AnalyticsVisitorDay');
+const AnalyticsRecentEvent = require('../models/AnalyticsRecentEvent');
 const { h, str, isEmail } = require('../utils');
 const { normalizeMemberInput, submitMemberToEbas } = require('../services/ebas');
 
@@ -23,6 +27,107 @@ router.get(
 );
 
 router.get('/health', (req, res) => res.json({ ok: true }));
+// Privacy-first analytics: no analytics request is accepted until the visitor has
+// actively selected "all". Raw visitor hashes live for at most 48 hours; only
+// anonymous daily totals are retained for up to 730 days.
+const analyticsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 180,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+function analyticsPath(value) {
+  const raw = String(value || '').slice(0, 240);
+  if (!raw.startsWith('/') || raw.startsWith('//')) return '';
+  const clean = raw.split(/[?#]/)[0].replace(/\/{2,}/g, '/');
+  if (/^\/(?:admin|api|login)(?:\/|$)/i.test(clean)) return '';
+  return clean.replace(/[^a-zA-Z0-9/_\-.åäöÅÄÖ]/g, '').slice(0, 180) || '/';
+}
+
+function analyticsTarget(value) {
+  const raw = String(value || '').slice(0, 500);
+  try {
+    const url = new URL(raw, 'https://praktiskaelevkaren.se');
+    if (!['https:', 'http:'].includes(url.protocol)) return '';
+    if (url.hostname === 'praktiskaelevkaren.se' || url.hostname === 'www.praktiskaelevkaren.se') {
+      const path = analyticsPath(url.pathname);
+      return path;
+    }
+    return (url.hostname + url.pathname).slice(0, 220);
+  } catch {
+    return '';
+  }
+}
+
+function analyticsKey(value) {
+  return crypto.createHash('sha256').update(value).digest('hex').slice(0, 24);
+}
+
+router.post(
+  '/analytics/event',
+  analyticsLimiter,
+  h(async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+    if (req.cookies?.site_consent !== 'all') return res.status(204).end();
+
+    const visitorId = String(req.cookies?.site_analytics_id || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(visitorId)) {
+      return res.status(204).end();
+    }
+
+    const type = String(req.body?.type || '');
+    const path = analyticsPath(req.body?.path);
+    if (!path || !['pageview', 'click', 'duration'].includes(type)) return res.status(400).json({ error: 'Ogiltig statistikpost.' });
+    if (type === 'click' && !analyticsTarget(req.body?.target)) return res.status(400).json({ error: 'Ogiltig länk.' });
+
+    const now = new Date();
+    const day = now.toISOString().slice(0, 10);
+    const visitorHash = analyticsKey(visitorId + ':' + day);
+    const pathKey = analyticsKey(path);
+    const expiresAt = new Date(now.getTime() + 730 * 24 * 60 * 60 * 1000);
+    const shortExpiry = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+    const update = { $setOnInsert: { day, expiresAt }, $set: { updatedAt: now } };
+
+    if (type === 'pageview') {
+      update.$inc = { pageViews: 1, [`pageViewsByPath.${pathKey}`]: 1 };
+      update.$set[`pageLabels.${pathKey}`] = path;
+      try {
+        await AnalyticsVisitorDay.create({ day, visitorHash, expiresAt: shortExpiry });
+        await AnalyticsDaily.updateOne({ day }, { $inc: { uniqueVisitors: 1 }, $setOnInsert: { day, expiresAt } }, { upsert: true });
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+      }
+    } else if (type === 'click') {
+      const target = analyticsTarget(req.body?.target);
+      const targetKey = analyticsKey(target);
+      update.$inc = { [`clicksByTarget.${targetKey}`]: 1 };
+      update.$set[`linkLabels.${targetKey}`] = target;
+    } else {
+      const seconds = Math.max(1, Math.min(3600, Math.round(Number(req.body?.seconds) || 0)));
+      if (!seconds) return res.status(400).json({ error: 'Ogiltig tidsuppgift.' });
+      update.$inc = {
+        totalDurationSeconds: seconds,
+        durationSamples: 1,
+        [`durationByPath.${pathKey}.seconds`]: seconds,
+        [`durationByPath.${pathKey}.samples`]: 1,
+      };
+      update.$set[`pageLabels.${pathKey}`] = path;
+    }
+
+    await AnalyticsDaily.updateOne({ day }, update, { upsert: true });
+    await AnalyticsRecentEvent.create({
+      type,
+      visitorHash,
+      path,
+      target: type === 'click' ? analyticsTarget(req.body?.target) : '',
+      seconds: type === 'duration' ? Math.max(1, Math.min(3600, Math.round(Number(req.body?.seconds) || 1))) : 0,
+      createdAt: now,
+      expiresAt: shortExpiry,
+    });
+    res.status(204).end();
+  })
+);
 
 // Membership details pass through this Worker to eBas and are never written to MongoDB.
 const membershipLimiter = rateLimit({
