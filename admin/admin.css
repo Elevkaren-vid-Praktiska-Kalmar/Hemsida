@@ -64,7 +64,16 @@ tr:last-child td{border-bottom:0}
 .member>div:nth-child(2){flex:1;min-width:0}
 .msg{padding:16px 0;border-bottom:1px solid var(--line)}.msg:last-child{border-bottom:0}
 .msg.unread{border-left:3px solid var(--wine);padding-left:14px}
-.msg p{white-space:pre-wrap;margin:8px 0 12px}
+.msg p{white-space:pre-wrap;margin:8px 0 12px;overflow-wrap:anywhere;word-break:break-word}
+.mail-list{display:grid;gap:12px}.mail-card{background:#fff;border:1px solid var(--line);border-radius:15px;overflow:hidden;min-width:0}.mail-card.unread{border-left:4px solid var(--wine)}
+.mail-summary{width:100%;display:flex;align-items:center;gap:14px;padding:17px 19px;border:0;background:#fff;text-align:left;cursor:pointer;min-width:0}.mail-summary:hover{background:#fbf9f6}
+.mail-avatar{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#f1e7e9;color:var(--wine);font-weight:800}
+.mail-main{display:grid;gap:3px;min-width:0;flex:1}.mail-main strong,.mail-main span,.mail-main small{overflow-wrap:anywhere;word-break:break-word}.mail-main strong{font-size:.95rem}.mail-main span,.mail-main small{font-size:.8rem;color:var(--muted)}
+.mail-meta{display:grid;justify-items:end;gap:5px;flex:none}.mail-status{font-size:.7rem;font-weight:700;border-radius:99px;padding:4px 10px;background:#fff1d6;color:#805500}.mail-status--in_progress{background:#e8efff;color:#314f91}.mail-status--done{background:#dff1e6;color:#24633d}
+.mail-content{padding:0 20px 20px;border-top:1px solid var(--line);min-width:0}.mail-content[hidden]{display:none}.mail-content__body{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;padding:18px 0;line-height:1.7}
+.mail-privacy-note{padding:12px 14px;background:#fff6e8;border:1px solid #f1dfbd;border-radius:10px;color:#76521a;font-size:.82rem;line-height:1.55}
+.mail-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mail-controls label{display:flex;align-items:center;gap:8px;font-size:.82rem;font-weight:700}.mail-controls select{max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit}
+@media(max-width:560px){.mail-summary{padding:14px 12px;gap:10px}.mail-avatar{width:36px;height:36px;flex-basis:36px}.mail-controls>*{flex:1 1 100%}.mail-controls .btn{justify-content:center}}
 .hero-imgs{display:flex;flex-wrap:wrap;gap:12px}
 .hero-imgs figure{margin:0;position:relative;width:150px}.hero-imgs img{width:150px;height:90px;object-fit:cover;border-radius:8px}
 .hero-imgs button{position:absolute;top:4px;right:4px}
