@@ -14,7 +14,7 @@
     { key: 'messages', label: 'Meddelanden', hint: 'Läsa, markera och radera kontaktmeddelanden.' },
     { key: 'settings', label: 'Inställningar', hint: 'Ändra webbplatsens texter, länkar och bilder.' },
     { key: 'users', label: 'Användare & behörigheter', hint: 'Skapa konton och dela ut de behörigheter du själv har.' },
-    { key: 'membership', label: 'Medlemsregistrering', hint: 'Hantera eBas-länken och öppna eBas för att granska nya medlemmar.' },
+    { key: 'membership', label: 'Medlemsregistrering', hint: 'Hantera eBas-länken, slå på eller av webbregistreringen och öppna eBas.' },
   ];
   const hasPermission = (key) => me?.role === 'superadmin' || me?.permissions?.[key] === true;
   const permissionBadges = (u) => u.role === 'superadmin'
