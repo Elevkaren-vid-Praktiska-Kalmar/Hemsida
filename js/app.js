@@ -213,19 +213,25 @@
       panel.id = 'cookie-consent';
       panel.className = 'cookie-consent';
       panel.setAttribute('role', 'dialog');
-      panel.setAttribute('aria-modal', 'false');
+      panel.setAttribute('aria-modal', 'true');
       panel.setAttribute('aria-labelledby', 'cookie-consent-title');
+      const backdrop = document.createElement('div');
+      backdrop.className = 'cookie-consent-backdrop';
+      backdrop.setAttribute('aria-hidden', 'true');
       panel.innerHTML = `
-        <div class="cookie-consent__mark" aria-hidden="true">✦</div>
-        <div class="cookie-consent__copy"><span class="eyebrow">DINA VAL</span><h2 id="cookie-consent-title">Du bestämmer över kakorna.</h2>
-          <p>Vi använder nödvändiga kakor för att komma ihåg ditt val. Med ditt ja kan vi också mäta besök och länkklick för att förbättra webbplatsen. Läs mer i vår <a href="/integritet.html">integritetspolicy</a>.</p>
+        <div class="cookie-consent__mark" aria-hidden="true">🍪</div>
+        <div class="cookie-consent__copy"><span class="eyebrow">EN LITEN SAK INNAN DU BÖRJAR</span><h2 id="cookie-consent-title">Mums... kakor!</h2>
+          <p>Innan du kan fortsätta behöver du välja hur vi får använda kakor. Nödvändiga kakor hjälper webbplatsen att fungera och komma ihåg ditt val. Med ditt tillstånd kan vi även samla in anonymiserad besöksstatistik och aktivera vår chatt. Du kan ändra dig när som helst via Cookieinställningar.</p>
+          <p class="cookie-consent__hint">Välj ett av alternativen nedan för att fortsätta. Läs mer i vår <a href="/integritet.html">integritetspolicy</a>.</p>
         </div>
         <div class="cookie-consent__actions">
           <button type="button" data-consent="essential" class="cookie-btn cookie-btn--quiet">Bara nödvändiga</button>
           <button type="button" data-consent="reject" class="cookie-btn cookie-btn--outline">Avvisa alla</button>
-          <button type="button" data-consent="all" class="cookie-btn cookie-btn--primary">Tillåt alla</button>
+          <button type="button" data-consent="all" class="cookie-btn cookie-btn--primary">Tillåt alla kakor</button>
         </div>`;
+      document.body.appendChild(backdrop);
       document.body.appendChild(panel);
+      document.body.classList.add('cookie-consent-open');
       panel.querySelectorAll('[data-consent]').forEach((button) => {
         button.addEventListener('click', () => {
           const choice = button.dataset.consent === 'all' ? 'all' : 'essential';
@@ -238,11 +244,12 @@
             deleteCookie('site_analytics_id');
             unloadTalkSilo();
           }
-          panel.classList.add('is-hiding');
-          setTimeout(() => panel.remove(), 300);
+          panel.classList.add('is-hiding'); backdrop.classList.add('is-hiding');
+          document.body.classList.remove('cookie-consent-open');
+          setTimeout(() => { panel.remove(); backdrop.remove(); }, 300);
         });
       });
-      requestAnimationFrame(() => panel.classList.add('is-visible'));
+      requestAnimationFrame(() => { backdrop.classList.add('is-visible'); panel.classList.add('is-visible'); panel.querySelector('[data-consent]')?.focus(); });
     };
     const current = cookie('site_consent');
     if (!['all', 'essential'].includes(current)) render();
