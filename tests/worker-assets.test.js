@@ -112,7 +112,7 @@ test('board add-person button is available before the members-list request compl
   const board = source.slice(start, end);
   const renderButton = board.indexOf('id="add"');
   const bindButton = board.indexOf("$('#add').onclick = () => open();");
-  const fetchList = board.indexOf("await api('/api/admin/members')");
+  const fetchList = board.indexOf("await api('/api/board')");
   assert.ok(renderButton >= 0, 'board add button should be rendered');
   assert.ok(bindButton > renderButton, 'board add button should be wired after render');
   assert.ok(fetchList > bindButton, 'the list request must not block button rendering or wiring');
@@ -132,4 +132,18 @@ test('admin API parser strips a UTF-8 BOM and reports safe response diagnostics'
   const source = fs.readFileSync(path.join(root, 'admin/admin.js'), 'utf8');
   assert.ok(source.includes('uFEFF'));
   assert.ok(source.includes('codePointAt(0)'));
+});
+
+test('admin board reads the public board endpoint while writes remain permission-protected', () => {
+  const adminSource = fs.readFileSync(path.join(root, 'admin/admin.js'), 'utf8');
+  const publicSource = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const start = adminSource.indexOf('  routes.board = async () => {');
+  const end = adminSource.indexOf('  routes.users = async () => {', start);
+  assert.ok(start >= 0 && end > start, 'board route should exist');
+  const board = adminSource.slice(start, end);
+  assert.match(board, /api\('\/api\/board'\)/);
+  assert.match(publicSource, /api\('\/api\/board'\)/);
+  assert.match(board, /api\('\/api\/admin\/members', 'POST'/);
+  assert.match(board, /api\('\/api\/admin\/members\/' \+ m\._id, 'PUT'/);
+  assert.match(board, /api\('\/api\/admin\/members\/' \+ m\._id, 'DELETE'/);
 });
