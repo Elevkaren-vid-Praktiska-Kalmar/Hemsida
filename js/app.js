@@ -258,7 +258,7 @@
       });
     };
     const privacyPaths = new Set(['/integritet.html', '/privacy', '/privacy.html', '/privacy-policy', '/privacy-policy.html']);
-    const currentPath = location.pathname.toLowerCase().replace(/\\/+$/, '') || '/';
+    const currentPath = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
     const isPrivacyPage = privacyPaths.has(currentPath);
     // Låt besökaren läsa integritetsinformationen innan ett val om frivilliga kakor krävs.
     // Cookieinställningar i sidfoten kan fortfarande öppna dialogen manuellt.
