@@ -68,7 +68,9 @@ jobs:
               if (!source.includes(`$$('${selector}')`)) {
                 throw new Error(`${file} is missing the multi-element selector for ${selector}`);
               }
-              if (source.includes("$('" + selector + "').forEach")) {
+              const singleQuery = "$('" + selector + "').forEach";
+              const singleQueryAt = source.indexOf(singleQuery);
+              if (singleQueryAt >= 0 && source[singleQueryAt - 1] !== '$') {
                 throw new Error(`${file} contains a single-element querySelector iteration for ${selector}`);
               }
             }
