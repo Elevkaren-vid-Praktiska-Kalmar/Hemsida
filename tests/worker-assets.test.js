@@ -82,6 +82,7 @@ test('both Worker configs include the non-secret application variables', () => {
     ADMIN_EMAIL: 'kontakt@praktiskaelevkaren.se',
     ADMIN_NAME: 'Administratör',
     COOKIE_SECURE: 'true',
+    EBAS_ASSOCIATION_NUMBER: 'F260052-6',
   };
   assert.deepEqual(preview.vars, expected);
   assert.deepEqual(production.vars, expected);
