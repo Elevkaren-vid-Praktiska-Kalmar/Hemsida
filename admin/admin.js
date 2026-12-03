@@ -412,7 +412,7 @@
   routes.analytics = async () => {
     if (analyticsRefreshTimer) clearInterval(analyticsRefreshTimer);
     view.innerHTML = `
-      <div class="page-head"><div><h1>Webbplatsstatistik</h1><p class="muted">Anonymiserad statistik från besökare som aktivt har tackat ja till analys.</p></div></div>
+      <div class="page-head"><div><h1>Webbplatsstatistik</h1><p class="muted">Integritetsvänlig statistik från besökare som aktivt har tackat ja till analys.</p></div></div>
       <section class="card analytics-toolbar">
         <label for="analytics-range">Visa period</label>
         <select id="analytics-range">
