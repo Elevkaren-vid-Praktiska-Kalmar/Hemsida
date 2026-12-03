@@ -249,7 +249,7 @@ router.post(
   h(async (req, res) => {
     if (req.body.website) return res.json({ ok: true }); // honeypot mot spam
     const name = str(req.body.name, 120);
-    const email = str(req.body.email, 200);
+    const email = str(req.body.email, 200).toLowerCase();
     const message = str(req.body.message, 5000);
     if (!name || !isEmail(email) || message.length < 5) {
       return res.status(400).json({ error: 'Fyll i namn, en giltig e-postadress och ett meddelande.' });
