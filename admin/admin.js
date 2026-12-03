@@ -454,7 +454,8 @@
           <div class="analytics-columns">
             <section class="card"><h2>Mest besökta sidor</h2>${list(d.topPages, 'Ingen sidstatistik ännu.')}</section>
             <section class="card"><h2>Mest klickade länkar</h2>${list(d.topLinks, 'Inga länkklick registrerade ännu.')}</section>
-          </div>`;
+          </div>
+          <section class="card analytics-duration-card"><h2>Genomsnittlig aktiv tid per sida</h2>${d.averageDurationByPage.length ? `<ol class="analytics-list">${d.averageDurationByPage.map((item) => `<li><span>${esc(item.label)} <small class="muted">· ${item.samples} mätningar</small></span><strong>${duration(item.seconds)}</strong></li>`).join('')}</ol>` : '<p class="muted small">Ingen tidsstatistik ännu.</p>'}</section>`;
         live.textContent = '● Live · Senast uppdaterad ' + new Date(d.refreshedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · uppdateras automatiskt var 30:e sekund';
       } catch (error) {
         live.textContent = 'Statistiken kunde inte uppdateras: ' + error.message;
