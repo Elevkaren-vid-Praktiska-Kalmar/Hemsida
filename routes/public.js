@@ -251,10 +251,12 @@ router.post(
     const name = str(req.body.name, 120);
     const email = str(req.body.email, 200);
     const message = str(req.body.message, 5000);
+    const allowedKinds = ['general', 'access', 'correction', 'deletion', 'other_privacy'];
+    const kind = allowedKinds.includes(String(req.body.kind || '')) ? String(req.body.kind) : 'general';
     if (!name || !isEmail(email) || message.length < 5) {
       return res.status(400).json({ error: 'Fyll i namn, en giltig e-postadress och ett meddelande.' });
     }
-    await Message.create({ name, email, subject: str(req.body.subject, 200), message });
+    await Message.create({ name, email, subject: str(req.body.subject, 200), message, kind });
     res.json({ ok: true });
   })
 );
