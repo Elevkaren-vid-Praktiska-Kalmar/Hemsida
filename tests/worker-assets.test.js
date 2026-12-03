@@ -119,3 +119,15 @@ test('board add-person button is available before the members-list request compl
   assert.match(board, /Styrelselistan kunde inte hämtas/);
   assert.match(board, /Inga personer ännu/);
 });
+
+test('Worker forwards API requests without upstream compression', () => {
+  const source = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
+  assert.match(source, /headers\\.set\\(["']accept-encoding["'], ["']identity["']\\)/);
+  assert.match(source, /new Request\\(request, \\{ headers \\}\\)/);
+});
+
+test('admin API parser strips a UTF-8 BOM and reports safe response diagnostics', () => {
+  const source = fs.readFileSync(path.join(root, 'admin/admin.js'), 'utf8');
+  assert.ok(source.includes('uFEFF'));
+  assert.ok(source.includes('codePointAt(0)'));
+});
