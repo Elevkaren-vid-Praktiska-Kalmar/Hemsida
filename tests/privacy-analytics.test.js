@@ -61,14 +61,6 @@ test('privacy and terms pages exist and identify the association', () => {
   assert.match(privacy, /730 dagar|två år/i);
 });
 
-test('membership notice pauses its timer while hovered or keyboard-focused', () => {
-  const source = read('js/app.js');
-  assert.match(source, /membership-status-toast/);
-  assert.match(source, /pointerenter', pause/);
-  assert.match(source, /pointerleave', resume/);
-  assert.match(source, /focusin', pause/);
-});
-
 test('third-party chat is not embedded directly in public pages', () => {
   for (const file of ['index.html', 'nyheter.html', 'om-oss.html', 'kontakt.html', 'bli-medlem.html', 'nyhet.html']) {
     assert.doesNotMatch(read(file), /talksilo\.com\/widget\.js/);
@@ -95,12 +87,9 @@ test('paused registration notice is only shown on the membership page', () => {
 });
 
 
-test('paused registration corner notice is limited to the member page URL', () => {
+test('paused membership corner toast is removed from the public site', () => {
   const source = read('js/app.js');
-  assert.match(source, /currentPath !== '\/bli-medlem\.html'/);
-  assert.match(source, /membership-status-toast/);
-  const memberPage = read('bli-medlem.html');
-  assert.match(memberPage, /<body data-page="member">/);
-  const homePage = read('index.html');
-  assert.match(homePage, /<body data-page="home">/);
+  assert.doesNotMatch(source, /function showMembershipStatus/);
+  assert.doesNotMatch(source, /membership-status-toast/);
+  assert.doesNotMatch(source, /showMembershipStatus\(\)/);
 });
