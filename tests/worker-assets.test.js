@@ -157,5 +157,5 @@ test('new database does not seed placeholder board members; board is managed in 
   const source = fs.readFileSync(path.join(root, 'config/seed.js'), 'utf8');
   assert.doesNotMatch(source, /require\(['"]\.\.\/models\/Member['"]\)/);
   assert.doesNotMatch(source, /Member\.insertMany/);
-  assert.ok(source.includes('Styrelsen skapas av en\\n  // administratör'));
+  assert.ok(source.includes('Styrelsen skapas av en\n  // administratör'));
 });
