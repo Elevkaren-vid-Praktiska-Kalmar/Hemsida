@@ -418,10 +418,18 @@
       </section>
       <form id="membership-settings">
         <section class="card">
+          <h2>Registrering på webbplatsen</h2>
+          <label class="membership-toggle" for="websiteRegistrationEnabled">
+            <input id="websiteRegistrationEnabled" name="websiteRegistrationEnabled" type="checkbox" ${settings.websiteRegistrationEnabled !== false ? 'checked' : ''}>
+            <span class="membership-toggle__track" aria-hidden="true"><span></span></span>
+            <span class="membership-toggle__copy"><strong>Aktivera webbregistrering</strong><small>Om funktionen är avstängd visas ett meddelande med länken till eBas i stället.</small></span>
+          </label>
+        </section>
+        <section class="card">
           <h2>eBas-registrering</h2>
           <div class="field"><label>Länk till eBas vanliga registreringssida</label><input name="memberLink" type="url" required value="${esc(settings.memberLink || '')}"></div>
-          <p class="hint">Elever kan välja mellan formuläret här på webbplatsen och den vanliga registreringen hos eBas.</p>
-          <button class="btn btn-primary" type="submit">Spara eBas-länk</button>
+          <p class="hint">Elever kan alltid gå vidare till den vanliga registreringen hos eBas. Länken visas även om webbregistreringen stängs av.</p>
+          <button class="btn btn-primary" type="submit">Spara inställningar</button>
         </section>
       </form>`;
     const form = $('#membership-settings');
@@ -430,8 +438,11 @@
       const button = $('button[type=submit]', form);
       button.disabled = true;
       try {
-        await api('/api/admin/membership', 'PUT', { memberLink: form.memberLink.value });
-        toast('eBas-länken är sparad.');
+        await api('/api/admin/membership', 'PUT', {
+          memberLink: form.memberLink.value,
+          websiteRegistrationEnabled: form.websiteRegistrationEnabled.checked,
+        });
+        toast('Inställningarna för medlemsregistreringen är sparade.');
       } catch (error) {
         toast(error.message, true);
       } finally {
