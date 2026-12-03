@@ -2,6 +2,19 @@
 
 const EBAS_ENDPOINT = 'https://ebas.sverigeselevkarer.se/apis/submit_member.json';
 
+// Programmen som för närvarande listas av Praktiska Gymnasiet Kalmar.
+const ALLOWED_PROGRAMS = Object.freeze([
+  'Barn- och fritidsprogrammet',
+  'Bygg- och anläggningsprogrammet',
+  'El- och energiprogrammet',
+  'Fordons- och transportprogrammet',
+  'Försäljnings- och serviceprogrammet',
+  'Introduktionsprogrammet',
+  'Sjöfartsutbildningen',
+  'Vård- och omsorgsprogrammet',
+  'VVS- och fastighetsprogrammet',
+]);
+
 function text(value, maxLength) {
   return String(value ?? '').trim().slice(0, maxLength);
 }
@@ -11,7 +24,6 @@ function normalizeMemberInput(body = {}) {
     firstname: text(body.firstname, 80),
     lastname: text(body.lastname, 80),
     email: text(body.email, 200).toLowerCase(),
-    socialsecuritynumber: text(body.socialsecuritynumber, 30).replace(/[^0-9]/g, ''),
     gender_id: text(body.gender_id, 2),
     phone1: text(body.phone1, 40),
     city: text(body.city, 100),
@@ -21,20 +33,30 @@ function normalizeMemberInput(body = {}) {
     co: text(body.co, 120),
   };
 
+  // Personnummer är frivilligt. Ta bara med det i eBas-anropet om användaren fyllt i det.
+  const socialsecuritynumber = text(body.socialsecuritynumber, 30).replace(/[^0-9]/g, '');
+  if (socialsecuritynumber) member.socialsecuritynumber = socialsecuritynumber;
+
   if (!member.firstname || !member.lastname) {
     return { ok: false, error: 'Fyll i både förnamn och efternamn.' };
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(member.email)) {
     return { ok: false, error: 'Fyll i en giltig e-postadress.' };
   }
-  if (!/^(?:\d{10}|\d{12})$/.test(member.socialsecuritynumber)) {
-    return { ok: false, error: 'Kontrollera personnumret och försök igen.' };
+  if (member.socialsecuritynumber && !/^(?:\d{10}|\d{12})$/.test(member.socialsecuritynumber)) {
+    return { ok: false, error: 'Kontrollera personnumret eller lämna fältet tomt.' };
   }
   if (!['1', '2', '3'].includes(member.gender_id)) {
-    return { ok: false, error: 'Välj ett av alternativen för kön.' };
+    return { ok: false, error: 'Välj Man, Kvinna eller Annat.' };
   }
-  if (!member.phone1 || !member.city || !member.education_program || !['1', '2', '3'].includes(member.education_year) || !member.school_class) {
-    return { ok: false, error: 'Fyll i alla uppgifter om kontakt och utbildning.' };
+  if (
+    !member.phone1 ||
+    !member.city ||
+    !ALLOWED_PROGRAMS.includes(member.education_program) ||
+    !['1', '2', '3'].includes(member.education_year) ||
+    !member.school_class
+  ) {
+    return { ok: false, error: 'Välj ett program i listan och fyll i alla uppgifter om kontakt och utbildning.' };
   }
 
   return { ok: true, member };
@@ -82,4 +104,4 @@ async function submitMemberToEbas(member, options = {}) {
   }
 }
 
-module.exports = { normalizeMemberInput, buildEbasPayload, submitMemberToEbas, EBAS_ENDPOINT };
+module.exports = { normalizeMemberInput, buildEbasPayload, submitMemberToEbas, EBAS_ENDPOINT, ALLOWED_PROGRAMS };
