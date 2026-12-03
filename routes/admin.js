@@ -424,15 +424,17 @@ router.put(
 );
 
 /* ---------- Export av personuppgifter efter identitetskontroll ---------- */
-router.get('/data-export', requirePermission('messages'), h(async (req, res) => {
-  const email = String(req.query.email || '').trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 200) return res.status(400).json({ error: 'Ange en giltig e-postadress.' });
+router.get('/messages/:id/export', requirePermission('messages'), h(async (req, res) => {
+  const request = await Message.findById(req.params.id).lean();
+  if (!request || request.kind !== 'access') return res.status(404).json({ error: 'Registerutdraget hittades inte.' });
+  if (request.identityVerified !== true) return res.status(403).json({ error: 'Identiteten måste kontrolleras och markeras som verifierad innan ett registerutdrag kan skapas.' });
+  const email = String(request.email || '').trim().toLowerCase();
   const [messages, boardEntries] = await Promise.all([
     Message.find({ email }).sort({ createdAt: 1 }).select('name email subject message kind status createdAt updatedAt').lean(),
     Member.find({ email }).sort({ createdAt: 1 }).select('name role email createdAt updatedAt').lean(),
   ]);
   res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache', 'Content-Disposition': 'attachment; filename="personuppgifter.json"' });
-  res.json({ generatedAt: new Date().toISOString(), requestedEmail: email, notice: 'Utdraget omfattar kontaktinkorgen och styrelseregistret. Kontrollera identiteten och komplettera manuellt med eventuella uppgifter i andra system innan utlämning.', contactMessages: messages, boardEntries });
+  res.json({ generatedAt: new Date().toISOString(), requestedEmail: email, notice: 'Utdraget omfattar kontaktinkorgen och styrelseregistret. Medlemsuppgifter i eBas och andra externa system ingår inte. Kontrollera att utdraget är komplett innan utlämning.', contactMessages: messages, boardEntries });
 }));
 
 /* ---------- Meddelanden ---------- */
@@ -444,6 +446,7 @@ router.patch(
   h(async (req, res) => {
     const update = {};
     if (typeof req.body.read === 'boolean') update.read = req.body.read;
+    if (typeof req.body.identityVerified === 'boolean') update.identityVerified = req.body.identityVerified;
     if (req.body.status !== undefined) {
       if (!['new', 'in_progress', 'done'].includes(req.body.status)) return res.status(400).json({ error: 'Ogiltig ärendestatus.' });
       update.status = req.body.status;
