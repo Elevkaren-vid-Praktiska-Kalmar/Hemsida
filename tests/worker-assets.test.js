@@ -43,14 +43,12 @@ test('the SQLite-backed Durable Object class is bound and migrated in both envir
   }
 });
 
-test('production Worker can deploy on workers.dev before the domain cutover', () => {
+test('production Worker uses existing proxied DNS records for both domain routes', () => {
   assert.equal(production.workers_dev, true);
-  if (production.routes !== undefined) {
-    assert.deepEqual(production.routes, [
-      { pattern: 'praktiskaelevkaren.se', custom_domain: true },
-      { pattern: 'www.praktiskaelevkaren.se', custom_domain: true },
-    ]);
-  }
+  assert.deepEqual(production.routes, [
+    { pattern: 'praktiskaelevkaren.se/*', zone_name: 'praktiskaelevkaren.se' },
+    { pattern: 'www.praktiskaelevkaren.se/*', zone_name: 'praktiskaelevkaren.se' },
+  ]);
 });
 
 test('Worker uses static local imports so Wrangler can bundle the application', () => {
