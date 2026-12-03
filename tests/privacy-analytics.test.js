@@ -84,3 +84,12 @@ test('privacy policy routes remain accessible before cookie consent is chosen', 
   assert.ok(js.includes('if (!isPrivacyPage &&'));
   assert.ok(js.includes("settings?.addEventListener('click', render)"));
 });
+
+
+test('paused registration notice is only shown on the membership page', () => {
+  const source = read('js/app.js');
+  assert.match(source, /document\.body\.dataset\.page !== 'member'.*S\.websiteRegistrationEnabled !== false/);
+  const memberPage = read('bli-medlem.html');
+  assert.match(memberPage, /id="open-member-form"/);
+  assert.match(source, /if \(!registrationEnabled\)/);
+});
