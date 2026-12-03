@@ -131,6 +131,7 @@
       }
       form.hidden = true;
       success.hidden = false;
+      shell.setAttribute('aria-labelledby', 'member-success-title');
       shell.classList.add('is-complete');
       form.reset();
       success.querySelector('h2')?.focus({ preventScroll: true });
