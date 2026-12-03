@@ -133,3 +133,17 @@ test('admin API parser strips a UTF-8 BOM and reports safe response diagnostics'
   assert.ok(source.includes('uFEFF'));
   assert.ok(source.includes('codePointAt(0)'));
 });
+
+test('admin board reads the public board endpoint while writes remain permission-protected', () => {
+  const adminSource = fs.readFileSync(path.join(root, 'admin/admin.js'), 'utf8');
+  const publicSource = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const start = adminSource.indexOf('  routes.board = async () => {');
+  const end = adminSource.indexOf('  routes.users = async () => {', start);
+  assert.ok(start >= 0 && end > start, 'board route should exist');
+  const board = adminSource.slice(start, end);
+  assert.match(board, /api\('\/api\/board'\)/);
+  assert.match(publicSource, /api\('\/api\/board'\)/);
+  assert.match(board, /api\('\/api\/admin\/members', 'POST'/);
+  assert.match(board, /api\('\/api\/admin\/members\/' \+ m\._id, 'PUT'/);
+  assert.match(board, /api\('\/api\/admin\/members\/' \+ m\._id, 'DELETE'/);
+});
