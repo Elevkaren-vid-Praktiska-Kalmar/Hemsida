@@ -4,7 +4,7 @@
   const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e;};
   async function api(path,method='GET',body){const opts={method,credentials:'same-origin',cache:'no-store',headers:{}};if(body!==undefined){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}try{return await accountApi.request('/api/auth/'+path,opts);}catch(error){if(error.status===401){location.replace('/login.html');throw Error('Logga in igen.');}throw error;}}
   function status(s,bad=false){const e=$('profile-status');e.textContent=s;e.className=bad?'bad':'';e.hidden=false;}
-  function bind(el,event,work){el.addEventListener(event,async e=>{e.preventDefault();const button=el.tagName==='FORM'?el.querySelector('[type=submit]'):el;button.disabled=true;try{await work(e);}catch(ex){status(ex.message,true);}finally{button.disabled=false;}});}
+  function bind(el,event,work){el.addEventListener(event,async e=>{e.preventDefault();const button=el.tagName==='FORM'?el.querySelector('[type=submit]'):el;button.disabled=true;try{await work(e);}catch(ex){status(ex.message,true);}finally{button.disabled=el.id==='avatar-remove'&&!validAvatar(me?.avatarUrl);}});}
   const validAvatar=url=>/^\/api\/avatars\/[0-9a-f]{32}$/.test(url||'');
   function paintAvatar(el){el.replaceChildren();if(validAvatar(me.avatarUrl)){const img=document.createElement('img');img.src=me.avatarUrl;img.alt='';el.append(img);}else el.textContent=(me.firstName||me.name||'?').slice(0,1)+(me.lastName||'').slice(0,1);}
   async function prepareImage(file){

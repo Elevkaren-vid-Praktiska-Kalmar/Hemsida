@@ -34,7 +34,7 @@ router.get(
 
 router.get('/avatars/:key',h(async(req,res)=>{
   if(!/^[0-9a-f]{32}$/.test(req.params.key))return res.status(404).end();
-  const user=await User.findOne({avatarKey:req.params.key}).select('+avatarData avatarKey');
+  const user=await User.findOne({avatarKey:req.params.key}).select('avatarKey +avatarData');
   if(!user?.avatarData)return res.status(404).end();
   res.set({'Content-Type':'image/jpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
   res.send(user.avatarData);

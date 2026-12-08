@@ -626,11 +626,12 @@
     const [folder,pageArg]=String(arg||'inbox:1').split(':');
     const trash=folder==='trash', page=Math.max(1,Number(pageArg)||1);
     const data=await api('/api/admin/messages?folder='+(trash?'trash':'inbox')+'&page='+page);
+    if(page>data.pages){location.hash='#messages/'+(trash?'trash':'inbox')+':'+data.pages;return;}
     const msgs=data.items;
     const statusLabels = { new: 'Nytt', in_progress: 'Pågår', answered: 'Besvarat', closed: 'Avslutat' };
     const priorityLabels = { normal: 'Normal', high: 'Hög', urgent: 'Akut' };
     const categoryLabels = { general: 'Allmänt', membership: 'Medlemskap', privacy: 'Integritet', technical: 'Teknik', other: 'Övrigt' };
-    const statusCounts = msgs.reduce((acc, item) => { acc[item.status || (item.read ? 'in_progress' : 'new')] = (acc[item.status || (item.read ? 'in_progress' : 'new')] || 0) + 1; return acc; }, {});
+
     view.innerHTML = `<div class="page-head"><div><h1>${trash?'Papperskorg':'Inkorg'}</h1><p class="muted">${trash?'Meddelanden kan återställas innan de automatiskt gallras efter två månader.':'Kontaktformulär och integritetsbegäranden – läs, besvara och organisera dina ärenden.'}</p></div><div class="inbox-count">${data.total} meddelanden</div></div>
       <nav class="account-tabs" aria-label="Meddelandemappar"><a href="#messages/inbox:1" class="${trash?'':'active'}">Inkorg · ${data.inboxCount}</a><a href="#messages/trash:1" class="${trash?'active':''}">Papperskorg · ${data.trashCount}</a></nav>
       ${trash?'<div class="card trash-info"><strong>Automatisk gallring</strong><p class="muted">Meddelanden sparas här i två kalendermånader. Du kan återställa dem, men inte tömma papperskorgen manuellt. Utgångna meddelanden tas bort automatiskt av databasen.</p></div>':''}

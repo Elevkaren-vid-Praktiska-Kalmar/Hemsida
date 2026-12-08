@@ -558,7 +558,7 @@ router.get('/comments',requirePermission('comments'),h(async(req,res)=>{
   const page=listPage(req);
   const filter=req.query.hidden==='true'?{hidden:true}:req.query.hidden==='false'?{hidden:false}:{};
   const [rows,total]=await Promise.all([Comment.find(filter).sort({createdAt:-1}).skip((page-1)*40).limit(40).lean(),Comment.countDocuments(filter)]);
-  const [authors,posts]=await Promise.all([User.find({_id:{$in:rows.map(r=>r.userId)}}).select('name schoolClass avatarKey role email selfRegistered').lean(),Post.find({_id:{$in:rows.map(r=>r.postId)}}).select('title slug').lean()]);
+  const [authors,posts]=await Promise.all([User.find({_id:{$in:rows.map(r=>r.userId)}}).select('name schoolClass avatarKey').lean(),Post.find({_id:{$in:rows.map(r=>r.postId)}}).select('title slug').lean()]);
   const people=new Map(authors.map(a=>[String(a._id),a])),articles=new Map(posts.map(p=>[String(p._id),p]));
   res.set('Cache-Control','no-store');
   res.json({page,pages:Math.max(1,Math.ceil(total/40)),total,items:rows.map(row=>{
@@ -580,7 +580,8 @@ router.get('/avatars',requirePermission('avatars'),h(async(req,res)=>{
 router.delete('/avatars/:id',requirePermission('avatars'),h(async(req,res)=>{
   const u=await User.findById(req.params.id);
   if(!u||!canManage(req.user,u))return notFound(res);
-  await User.updateOne({_id:u._id},{$set:{avatarKey:''},$unset:{avatarData:1}});
+  const result=await User.updateOne({_id:u._id,avatarKey:u.avatarKey},{$set:{avatarKey:''},$unset:{avatarData:1}});
+  if(!result.matchedCount)return res.status(409).json({error:'Profilbilden har ändrats. Ladda om listan.'});
   res.json({ok:true});
 }));
 router.get('/sessions',requirePermission('sessions'),h(async(req,res)=>{
