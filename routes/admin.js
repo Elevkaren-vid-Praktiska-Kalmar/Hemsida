@@ -16,10 +16,11 @@ const AnalyticsVisitorDay = require('../models/AnalyticsVisitorDay');
 const { withAnalyticsWrite } = require('../utils/analytics-write');
 const Session = require('../models/Session');
 const AccountAnalytics = require('../models/AccountAnalytics');
-const { validPassword, canManage } = require('../utils/accounts');
+const { validPassword, canManage, isAdmin, isProtectedAccount } = require('../utils/accounts');
 const Media = require('../models/Media');
 
 router.use(requireAuth);
+router.use((req,res,next)=>isAdmin(req.user)?next():res.status(403).json({error:'Du saknar administratörsbehörighet.'}));
 
 const notFound = (res) => res.status(404).json({ error: 'Hittades inte.' });
 
@@ -299,8 +300,10 @@ router.delete(
 const MIN_PW = 10;
 
 router.get('/users', requirePermission('users'), h(async (req, res) => {
-  const filter = req.user.role === 'superadmin' ? {} : { role: { $ne: 'superadmin' } };
-  const users = (await User.find(filter).sort({ createdAt: 1 }).select('_id name firstName lastName email phone schoolClass role permissions createdAt selfRegistered personalAnalytics avatarColor')).filter(u=>canManage(req.user,u));
+  const kind=String(req.query.kind||'user');
+  if(!['user','admin'].includes(kind))return res.status(400).json({error:'Ogiltig kontotyp.'});
+  if(kind==='admin'&&req.user.role!=='superadmin')return res.status(403).json({error:'Du saknar behörighet.'});
+  const users = (await User.find({role:{$ne:'superadmin'}}).sort({createdAt:1}).select('_id name firstName lastName email phone schoolClass role permissions createdAt selfRegistered personalAnalytics avatarColor')).filter(u=>!isProtectedAccount(u)&&canManage(req.user,u)&&isAdmin(u)===(kind==='admin'));
   res.set('Cache-Control','no-store');
   res.json(users);
 }));
@@ -309,6 +312,9 @@ router.post(
   '/users',
   requirePermission('users'),
   h(async (req, res) => {
+    if(req.user.role!=='superadmin'||req.body.kind!=='admin')return res.status(403).json({error:'Administratörskonton skapas endast av huvudadministratören.'});
+    const permissions=permissionsFor(req.user,req.body.permissions);
+    if(!Object.values(permissions).some(Boolean))return res.status(400).json({error:'Välj minst en administrativ behörighet.'});
     const email = str(req.body.email, 200).toLowerCase();
     const password = String(req.body.password || '');
     if (!isEmail(email)) return res.status(400).json({ error: 'Ogiltig e-postadress.' });
@@ -321,7 +327,7 @@ router.post(
       firstName:str(req.body.firstName,60),lastName:str(req.body.lastName,60),phone: str(req.body.phone,40), schoolClass: str(req.body.schoolClass,40),
       passwordHash: await bcrypt.hash(password, 12),
       role: 'custom',
-      permissions: permissionsFor(req.user, req.body.permissions),
+      permissions, selfRegistered:false,
     });
     res.status(201).json({
       _id: u._id,
@@ -339,7 +345,7 @@ router.put(
   requirePermission('users'),
   h(async (req, res) => {
     const u = await User.findById(req.params.id);
-    if (!u) return notFound(res);
+    if (!u || isProtectedAccount(u)) return notFound(res);
     if (!canManage(req.user,u)) {
       return res.status(403).json({ error: 'Du kan inte ändra detta administratörskonto.' });
     }
@@ -361,11 +367,14 @@ router.put(
       revoke = true;
     }
 
-    if (req.body.permissions !== undefined && u.role !== 'superadmin') {
+    if (req.body.permissions !== undefined) {
+      if(!isAdmin(u)||req.user.role!=='superadmin')return res.status(403).json({error:'Vanliga konton kan inte tilldelas administrativa rättigheter.'});
       if (String(req.user._id) === String(u._id)) {
         return res.status(400).json({ error: 'Du kan inte ändra dina egna behörigheter.' });
       }
-      u.permissions = permissionsFor(req.user, req.body.permissions, u.permissions);
+      const permissions=permissionsFor(req.user,req.body.permissions,u.permissions);
+      if(!Object.values(permissions).some(Boolean))return res.status(400).json({error:'Ett administratörskonto måste ha minst en behörighet.'});
+      u.permissions=permissions;
     }
     // Rollen superadmin kan inte tilldelas via API:t. Den utses endast vid installation/migrering.
     if (revoke) u.$inc('authVersion',1);
@@ -388,8 +397,7 @@ router.delete(
   h(async (req, res) => {
     if (String(req.user._id) === req.params.id) return res.status(400).json({ error: 'Du kan inte ta bort din egen inloggning.' });
     const u = await User.findById(req.params.id);
-    if (!u) return notFound(res);
-    if (u.role === 'superadmin') return res.status(400).json({ error: 'En huvudadministratör kan inte tas bort här.' });
+    if (!u || isProtectedAccount(u)) return notFound(res);
     if (!canManage(req.user,u)) return res.status(403).json({error:'Du kan inte ta bort detta konto.'});
     await withAnalyticsWrite(async()=>{
       await User.findByIdAndDelete(req.params.id);
@@ -402,7 +410,7 @@ router.delete(
 
 router.get('/users/:id/analytics',requirePermission('users'),requirePermission('analytics'),h(async(req,res)=>{
   const u=await User.findById(req.params.id);
-  if(!u||!canManage(req.user,u))return notFound(res);
+  if(!u||isProtectedAccount(u)||!canManage(req.user,u))return notFound(res);
   res.set('Cache-Control','no-store');
   const rows=await AccountAnalytics.find({userId:u._id,expiresAt:{$gt:new Date()}}).select('-_id day pageViews clicks seconds').sort({day:-1}).lean();
   res.json({enabled:u.personalAnalytics===true,rows});

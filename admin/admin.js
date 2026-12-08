@@ -334,16 +334,19 @@
     $('#board-list').innerHTML = members || '<div class="card muted">Inga personer ännu.</div>';
   };
 
-  routes.users = async () => {
-    const users = await api('/api/admin/users');
+  routes.users = async (arg) => {
+    const kind = arg === 'admin' && me.role === 'superadmin' ? 'admin' : 'user';
+    const adminTab = kind === 'admin';
+    const users = await api('/api/admin/users?kind='+kind);
     view.innerHTML = `
       <div class="page-head">
-        <div><h1>Användare &amp; behörigheter</h1><p class="muted">Skapa separata inloggningar och välj exakt vilka delar av adminpanelen varje person får använda.</p></div>
-        <button class="btn btn-primary" id="add">+ Skapa användare</button>
+        <div><h1>Användarhantering</h1><p class="muted">Hantera webbplatsens konton, kontaktuppgifter och administratörer.</p></div>
+        ${adminTab ? '<button class="btn btn-primary" id="add">+ Skapa administratör</button>' : ''}
       </div>
+      <nav class="account-tabs" aria-label="Kontotyp"><a href="#users/user" class="${!adminTab?'active':''}" ${!adminTab?'aria-current="page"':''}>Vanliga användare</a>${me.role==='superadmin'?'<a href="#users/admin" class="'+(adminTab?'active':'')+'" '+(adminTab?'aria-current="page"':'')+'>Administratörer</a>':''}</nav>
       <section class="card users-intro">
         <div class="users-intro-icon">⚿</div>
-        <div><strong>Du bestämmer åtkomsten</strong><p class="muted small">En användare ser bara de avsnitt som har tilldelats. Rättigheterna kontrolleras även på servern – inte bara i menyn.</p></div>
+        <div><strong>${adminTab?'Separata administratörskonton':'Självregistrerade webbplatskonton'}</strong><p class="muted small">${adminTab?'Skapa ett separat konto för den som ska administrera webbplatsen.':'Vanliga användare har ingen administratörsåtkomst och kan inte befordras från denna vy.'}</p></div>
       </section>
       <section class="card">
         <div class="account-filter"><div class="field"><label for="user-search">Sök konto</label><input id="user-search" type="search" placeholder="Namn, e-post, telefon eller klass"></div><span class="muted small" id="user-count">${users.length} konton</span></div>
@@ -360,7 +363,7 @@
       </section>`;
     const open = (u) => {
       const editable = permissionInfo.filter((p) => hasPermission(p.key));
-      const permissionFields = !u || u.role !== 'superadmin'
+      const permissionFields = !adminTab ? '' : (!u || u.role !== 'superadmin'
         ? (u && u._id === me.id
           ? '<div class="permission-note">Du kan inte ändra dina egna behörigheter.</div>'
           : `<div class="permission-grid">${editable.map((p) => `
@@ -368,16 +371,16 @@
                 <input type="checkbox" name="permission" value="${p.key}" ${u?.permissions?.[p.key] ? 'checked' : ''}>
                 <span><strong>${esc(p.label)}</strong><small>${esc(p.hint)}</small></span>
               </label>`).join('')}</div>
-            <p class="hint">Du kan bara dela ut de behörigheter du själv har. Markera inga rutor om kontot bara ska skapas utan åtkomst. Kontrollera alltid identiteten separat innan du ger ett självregistrerat konto administrativa rättigheter.</p>`)
-        : '<div class="permission-note">Huvudadministratören har alltid full behörighet. Den rollen kan inte delas ut från den här vyn.</div>';
-      const md = modal(u ? 'Redigera användare' : 'Skapa användare', `
+            <p class="hint">Du kan bara dela ut de behörigheter du själv har. Välj minst en administrativ behörighet. Skapa alltid ett separat konto efter identitetskontroll.</p>`)
+        : '<div class="permission-note">Huvudadministratören har alltid full behörighet.</div>');
+      const md = modal(u ? 'Redigera konto' : 'Skapa administratör', `
         <form id="uf" novalidate>
           <div class="field"><label>Namn</label><input name="name" maxlength="100" required value="${esc(u?.name || '')}"></div>
           <div class="row2"><div class="field"><label>Förnamn</label><input name="firstName" maxlength="60" value="${esc(u?.firstName||'')}"></div><div class="field"><label>Efternamn</label><input name="lastName" maxlength="60" value="${esc(u?.lastName||'')}"></div></div>
           <div class="row2"><div class="field"><label>Telefon</label><input name="phone" type="tel" maxlength="40" value="${esc(u?.phone||'')}"></div><div class="field"><label>Klass</label><input name="schoolClass" maxlength="40" value="${esc(u?.schoolClass||'')}"></div></div>
           <div class="field"><label>E-post (användarnamn)</label><input name="email" type="email" required value="${esc(u?.email || '')}"></div>
           <div class="field"><label>${u ? 'Nytt lösenord' : 'Lösenord'}</label><input name="password" type="password" autocomplete="new-password" ${u ? '' : 'required'}><div class="hint">${u ? 'Lämna tomt för att behålla nuvarande lösenord. ' : ''}Minst 10 tecken.</div></div>
-          <div class="field"><label>Åtkomst i adminpanelen</label>${permissionFields}</div>
+          ${adminTab?'<div class="field"><label>Åtkomst i adminpanelen</label>'+permissionFields+'</div>':''}
           <button class="btn btn-primary" type="submit">Spara användare</button>
         </form>`);
       const f = $('#uf', md.el);
@@ -393,12 +396,12 @@
             fields.forEach((field) => { d.permissions[field.value] = field.checked; });
           }
           if (u) await api('/api/admin/users/' + u._id, 'PUT', d);
-          else await api('/api/admin/users', 'POST', d);
-          md.close(); toast('Användaren är sparad.'); routes.users();
+          else await api('/api/admin/users', 'POST', {...d,kind:'admin'});
+          md.close(); toast('Kontot är sparat.'); routes.users(kind);
         } catch (er) { toast(er.message, true); b.disabled = false; }
       };
     };
-    $('#add').onclick = () => open();
+    const add=$('#add');if(add)add.onclick=()=>open();
     $('#user-search').oninput = (e) => {
       const term=e.target.value.trim().toLocaleLowerCase('sv-SE'); let count=0;
       $('tr[data-id]',view).forEach(tr=>{
@@ -420,7 +423,7 @@
         }
         if (e.target.closest('[data-del]') && confirm(`Ta bort användaren ${u.email}? Personen förlorar åtkomsten direkt.`)) {
           await api('/api/admin/users/' + u._id, 'DELETE');
-          toast('Användaren togs bort.'); routes.users();
+          toast('Kontot togs bort.'); routes.users(kind);
         }
       } catch (er) { toast(er.message, true); }
     };
@@ -732,7 +735,7 @@
   }
   async function loadMe() {
     me = await api('/api/auth/me');
-    if (!me.isAdmin) { location.replace('/profil.html'); throw Error('Ingen administratörsbehörighet.'); }
+    if (me.isAdmin !== true) { location.replace('/profil'); throw Error('Ingen administratörsbehörighet.'); }
     $('#me').textContent = me.name || me.email;
     $$('[data-permission]').forEach((link) => { link.hidden = !hasPermission(link.dataset.permission); });
     document.body.classList.add('ready');

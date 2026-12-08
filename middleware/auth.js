@@ -21,7 +21,7 @@ async function getUser(req) {
 }
 
 function hasPermission(user, permission) {
-  if (!user) return false;
+  if (!user || user.selfRegistered === true) return false;
   if (user.role === 'superadmin') return true;
   return user.permissions?.[permission] === true;
 }
@@ -64,7 +64,7 @@ exports.authPage = (req, res, next) => {
   getUser(req)
     .then((user) => {
       if (!user) return res.redirect('/login.html');
-      if (!isAdmin(user)) return res.redirect('/profil.html');
+      if (!isAdmin(user)) return res.redirect('/profil');
       req.user = user;
       res.set('Cache-Control', 'no-store');
       next();

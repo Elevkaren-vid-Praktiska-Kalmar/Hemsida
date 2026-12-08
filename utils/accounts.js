@@ -12,7 +12,8 @@ function deviceLabel(ua = '') {
   const browser = /Edg\//i.test(ua) ? 'Edge' : /OPR\//i.test(ua) ? 'Opera' : /Firefox\//i.test(ua) ? 'Firefox' : /Chrome\//i.test(ua) ? 'Chrome' : /Safari\//i.test(ua) ? 'Safari' : 'Webbläsare';
   return browser+' · '+os;
 }
-function isAdmin(u) { return Boolean(u && (u.role === 'superadmin' || User.PERMISSION_KEYS.some(k => u.permissions?.[k] === true))); }
-function canManage(actor,target) { return actor.role === 'superadmin' || (!isAdmin(target) || String(actor._id) === String(target._id)); }
-function publicProfile(u) { return { id:u._id,name:u.name,firstName:u.firstName||'',lastName:u.lastName||'',email:u.email,phone:u.phone||'',schoolClass:u.schoolClass||'',role:u.role,permissions:u.permissions||{},isAdmin:isAdmin(u),personalAnalytics:u.personalAnalytics===true,avatarColor:u.avatarColor||'navy',selfRegistered:u.selfRegistered===true }; }
-module.exports = {profileInput,validPassword,deviceLabel,isAdmin,canManage,publicProfile};
+function isAdmin(u) { return Boolean(u && u.selfRegistered !== true && (u.role === 'superadmin' || User.PERMISSION_KEYS.some(k => u.permissions?.[k] === true))); }
+function isProtectedAccount(u) { return Boolean(u && (u.role === 'superadmin' || (process.env.ADMIN_EMAIL && String(u.email||'').toLowerCase() === process.env.ADMIN_EMAIL.trim().toLowerCase()))); }
+function canManage(actor,target) { return Boolean(actor && target && isAdmin(actor) && !isProtectedAccount(target) && (actor.role === 'superadmin' || !isAdmin(target))); }
+function publicProfile(u) { return { id:u._id,name:u.name,firstName:u.firstName||'',lastName:u.lastName||'',email:u.email,phone:u.phone||'',schoolClass:u.schoolClass||'',role:u.role,permissions:isAdmin(u)?(u.permissions||{}):{},isAdmin:isAdmin(u),personalAnalytics:u.personalAnalytics===true,avatarColor:u.avatarColor||'navy',selfRegistered:u.selfRegistered===true }; }
+module.exports = {profileInput,validPassword,deviceLabel,isAdmin,isProtectedAccount,canManage,publicProfile};

@@ -15,7 +15,7 @@ module.exports = async function seed() {
         role: 'superadmin',
         permissions: Object.fromEntries(User.PERMISSION_KEYS.map((key) => [key, true])),
       });
-      console.log(`✔ Administratör skapad i databasen: ${email}`);
+      console.log('✔ Huvudadministratör skapad i databasen');
     }
   }
   if ((await User.countDocuments()) === 0) {
@@ -30,6 +30,8 @@ module.exports = async function seed() {
     { $set: { role: 'custom', permissions: fullPermissions } }
   );
 
+  // Public signup cannot grant admin privileges, even if older records have permission flags.
+  await User.updateMany({selfRegistered:true}, {$set:{role:'custom',permissions:Object.fromEntries(User.PERMISSION_KEYS.map(k=>[k,false]))}});
   // Never promote a publicly registered account, even if the configured admin is absent.
   const primaryAdmin =
     (email && (await User.findOne({ email, selfRegistered: { $ne: true } }))) ||

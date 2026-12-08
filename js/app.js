@@ -7,13 +7,14 @@
   const fmt = (d) => new Date(d).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' });
   async function api(url, opts) {
     const r = await fetch(url, opts);
-    const j = await r.json().catch(() => ({}));
+    const raw=(await r.text()).replace(/^\uFEFF/,'').trim();
+    let j; try { j=JSON.parse(raw); } catch { throw Error('Servern svarade inte med giltiga uppgifter.'); }
     if (!r.ok) throw new Error(j.error || 'Något gick fel.');
     return j;
   }
 
   let S = {}, account = null;
-  const accountLink = (small=false) => account ? '<a class="profile-avatar avatar-'+(['navy','wine','forest','violet'].includes(account.avatarColor)?account.avatarColor:'navy')+'" href="/profil.html" aria-label="Min profil" title="Min profil">'+esc((account.firstName||account.name||'?').slice(0,1)+(account.lastName||'').slice(0,1))+'</a>' : '<a class="btn btn-outline'+(small?' btn-sm':'')+'" href="/login.html">Logga in</a>';
+  const accountLink = (small=false) => account ? '<a class="profile-avatar avatar-'+(['navy','wine','forest','violet'].includes(account.avatarColor)?account.avatarColor:'navy')+'" href="/profil" aria-label="Min profil" title="Min profil">'+esc((account.firstName||account.name||'?').slice(0,1)+(account.lastName||'').slice(0,1))+'</a>' : '<a class="btn btn-outline'+(small?' btn-sm':'')+'" href="/login.html">Logga in</a>';
   const NAV = [['/', 'Hem'], ['/om-oss.html', 'Om oss'], ['/styrelsen.html', 'Styrelsen'], ['/nyheter.html', 'Nyheter'], ['/kontakt.html', 'Kontakt']];
 
   /* ---------- Header & footer (samma på alla sidor) ---------- */
@@ -39,7 +40,7 @@
           <div><h4>Följ oss</h4><ul>${social().map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${n}</a></li>`).join('') || '<li style="opacity:.6">–</li>'}</ul></div>
         </div>
         <div class="foot-legal"><a href="/integritet.html">Integritet & cookies</a><a href="/villkor.html">Villkor</a><button type="button" id="cookie-settings">Cookieinställningar</button></div>
-        <div class="foot-bottom"><span>© ${new Date().getFullYear()} Elevkåren vid Praktiska Gymnasiet Kalmar</span><a href="${account?'/profil.html':'/login.html'}">${account?'Min profil':'Logga in'}</a></div>
+        <div class="foot-bottom"><span>© ${new Date().getFullYear()} Elevkåren vid Praktiska Gymnasiet Kalmar</span><a href="${account?'/profil':'/login.html'}">${account?'Min profil':'Logga in'}</a></div>
       </div></footer>`;
 
     const hdr = $('#hdr'), bar = $('#progress');

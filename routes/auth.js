@@ -12,7 +12,7 @@ const { profileInput,validPassword,deviceLabel,publicProfile } = require('../uti
 const { withAnalyticsWrite } = require('../utils/analytics-write');
 const limiter = rateLimit({ windowMs:15*60000,limit:10,standardHeaders:true,legacyHeaders:false,message:{error:'För många försök. Försök igen om en stund.'} });
 const registerLimiter = rateLimit({windowMs:60*60000,limit:5,standardHeaders:true,legacyHeaders:false,message:{error:'För många registreringsförsök. Försök igen senare.'}});
-const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing',10);
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing',12);
 const cookieOptions = () => ({httpOnly:true,sameSite:'strict',secure:process.env.COOKIE_SECURE==='true',path:'/'});
 router.use((req,res,next)=>{
   res.set('Cache-Control','no-store');
@@ -35,15 +35,21 @@ async function signIn(req,res,user) {
 router.post('/register',registerLimiter,h(async(req,res)=>{
   const email=str(req.body.email,200).toLowerCase(), profile=profileInput(req.body);
   if (!profile || !isEmail(email) || !validPassword(req.body.password) || req.body.acceptTerms!==true) return res.status(400).json({error:'Kontrollera alla uppgifter, villkoren och lösenordet (minst 10 tecken, högst 72 byte).'});
-  if (email === String(process.env.ADMIN_EMAIL||'').trim().toLowerCase() || await User.exists({email})) return res.status(409).json({error:'E-postadressen kan inte användas.'});
-  const user=await User.create({...profile,email,passwordHash:await bcrypt.hash(req.body.password,12),role:'custom',permissions:{},selfRegistered:true,personalAnalytics:false});
+  if (email === String(process.env.ADMIN_EMAIL||'').trim().toLowerCase() || await User.exists({email})) return res.status(409).json({error:'Något gick fel.'});
+  let user;
+  try {
+    user=await User.create({...profile,email,passwordHash:await bcrypt.hash(req.body.password,12),role:'custom',permissions:{},selfRegistered:true,personalAnalytics:false});
+  } catch (error) {
+    if (error.code===11000) return res.status(409).json({error:'Något gick fel.'});
+    throw error;
+  }
   await signIn(req,res,user);
 }));
 router.post('/login',limiter,h(async(req,res)=>{
   const email=str(req.body.email,200).toLowerCase(), password=String(req.body.password||'');
   const user=await User.findOne({email});
   const ok=Buffer.byteLength(password,'utf8')<=72 && await bcrypt.compare(password,user?user.passwordHash:DUMMY_HASH);
-  if (!user || !ok) return res.status(401).json({error:'Fel e-postadress eller lösenord.'});
+  if (!user || !ok) return res.status(401).json({error:'E-postadress eller lösenord är felaktigt.'});
   await signIn(req,res,user);
 }));
 router.post('/logout',h(async(req,res)=>{
