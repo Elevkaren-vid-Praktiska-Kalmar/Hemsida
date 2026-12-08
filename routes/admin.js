@@ -543,6 +543,7 @@ router.delete(
   '/messages/:id',
   requirePermission('messages'),
   h(async (req, res) => {
+    await Message.init(); // do not accept trash moves until the TTL index is initialized
     const m=await Message.findOneAndUpdate({_id:req.params.id,...activeMessages()},{$set:trashDates()},{new:true});
     m?res.json({ok:true,purgeAt:m.purgeAt}):notFound(res);
   })

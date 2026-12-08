@@ -12,6 +12,7 @@ const { profileInput,validPassword,deviceLabel,publicProfile } = require('../uti
 const { withAnalyticsWrite } = require('../utils/analytics-write');
 const {decodeAvatar}=require('../utils/profile-image');
 const Comment=require('../models/Comment');
+const Post=require('../models/Post');
 const limiter = rateLimit({ windowMs:15*60000,limit:10,standardHeaders:true,legacyHeaders:false,message:{error:'För många försök. Försök igen om en stund.'} });
 const registerLimiter = rateLimit({windowMs:60*60000,limit:5,standardHeaders:true,legacyHeaders:false,message:{error:'För många registreringsförsök. Försök igen senare.'}});
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing',12);
@@ -83,7 +84,9 @@ router.delete('/avatar',requireAuth,avatarLimiter,h(async(req,res)=>{
 }));
 router.get('/comments',requireAuth,h(async(req,res)=>{
   const rows=await Comment.find({userId:req.user._id}).sort({createdAt:-1}).select('postId body hidden createdAt').lean();
-  res.json(rows.map(c=>({id:String(c._id),postId:String(c.postId),body:c.body,hidden:c.hidden,createdAt:c.createdAt})));
+  const posts=await Post.find({_id:{$in:rows.map(c=>c.postId)}}).select('title slug status publishedAt').lean();
+  const byId=new Map(posts.map(p=>[String(p._id),p]));
+  res.json(rows.map(c=>{const p=byId.get(String(c.postId));return {id:String(c._id),postId:String(c.postId),body:c.body,hidden:c.hidden,createdAt:c.createdAt,article:p?.title||'Borttagen artikel',slug:p?.status==='published'&&new Date(p.publishedAt)<=new Date()?p.slug:''};}));
 }));
 router.get('/sessions',requireAuth,h(async(req,res)=>{
   const sessions=await Session.find({userId:req.user._id,version:req.user.authVersion||0,expiresAt:{$gt:new Date()}}).sort({createdAt:-1}).lean();
