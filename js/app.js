@@ -25,7 +25,7 @@
     $('#site-header').innerHTML = `
       <header class="site-header" id="hdr"><div class="container nav">
         <a class="brand" href="/" aria-label="Elevkåren – startsida"><img src="/images/logo-64.png" width="48" height="48" alt=""><span>Elevkåren<small>Praktiska Gymnasiet Kalmar</small></span></a>
-        <nav class="nav-links" id="nav" aria-label="Huvudmeny">${NAV.map(([h, t], i) => `<a href="${h}" style="--i:${i}" ${active(h) ? 'class="active" aria-current="page"' : ''}>${t}</a>`).join('')}<div class="nav-cta" style="--i:${NAV.length}"><a class="btn btn-light" href="/bli-medlem.html">Bli medlem</a>${accountLink()}</div></nav>
+        <nav class="nav-links" id="nav" aria-label="Huvudmeny">${NAV.map(([h, t], i) => `<a href="${h}" style="--i:${i}" ${active(h) ? 'class="active" aria-current="page"' : ''}>${t}</a>`).join('')}<div class="nav-cta" style="--i:${NAV.length}"><a class="btn btn-light" href="/bli-medlem.html">Bli medlem</a>${accountLink()}<div class="menu-theme">${window.siteTheme?.markup()||''}</div></div></nav>
         <div class="nav-actions">
           <a class="btn btn-light btn-sm" href="/bli-medlem.html">Bli medlem</a>
           ${accountLink(true)}
