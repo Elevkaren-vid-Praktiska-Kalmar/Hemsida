@@ -12,7 +12,8 @@
     return j;
   }
 
-  let S = {};
+  let S = {}, account = null;
+  const accountLink = (small=false) => account ? '<a class="profile-avatar avatar-'+(['navy','wine','forest','violet'].includes(account.avatarColor)?account.avatarColor:'navy')+'" href="/profil.html" aria-label="Min profil" title="Min profil">'+esc((account.firstName||account.name||'?').slice(0,1)+(account.lastName||'').slice(0,1))+'</a>' : '<a class="btn btn-outline'+(small?' btn-sm':'')+'" href="/login.html">Logga in</a>';
   const NAV = [['/', 'Hem'], ['/om-oss.html', 'Om oss'], ['/styrelsen.html', 'Styrelsen'], ['/nyheter.html', 'Nyheter'], ['/kontakt.html', 'Kontakt']];
 
   /* ---------- Header & footer (samma på alla sidor) ---------- */
@@ -22,10 +23,10 @@
     $('#site-header').innerHTML = `
       <header class="site-header" id="hdr"><div class="container nav">
         <a class="brand" href="/" aria-label="Elevkåren – startsida"><img src="/images/logo-64.png" width="48" height="48" alt=""><span>Elevkåren<small>Praktiska Gymnasiet Kalmar</small></span></a>
-        <nav class="nav-links" id="nav" aria-label="Huvudmeny">${NAV.map(([h, t], i) => `<a href="${h}" style="--i:${i}" ${active(h) ? 'class="active" aria-current="page"' : ''}>${t}</a>`).join('')}<div class="nav-cta" style="--i:${NAV.length}"><a class="btn btn-light" href="/bli-medlem.html">Bli medlem</a><a class="btn btn-outline" href="/login.html">Logga in</a></div></nav>
+        <nav class="nav-links" id="nav" aria-label="Huvudmeny">${NAV.map(([h, t], i) => `<a href="${h}" style="--i:${i}" ${active(h) ? 'class="active" aria-current="page"' : ''}>${t}</a>`).join('')}<div class="nav-cta" style="--i:${NAV.length}"><a class="btn btn-light" href="/bli-medlem.html">Bli medlem</a>${accountLink()}</div></nav>
         <div class="nav-actions">
-          <a class="btn btn-outline btn-sm" href="/login.html">Logga in</a>
           <a class="btn btn-light btn-sm" href="/bli-medlem.html">Bli medlem</a>
+          ${accountLink(true)}
           <button class="burger" id="burger" aria-label="Öppna meny" aria-expanded="false"><span></span><span></span></button>
         </div>
       </div></header><div class="progress" id="progress" aria-hidden="true"></div>`;
@@ -38,7 +39,7 @@
           <div><h4>Följ oss</h4><ul>${social().map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${n}</a></li>`).join('') || '<li style="opacity:.6">–</li>'}</ul></div>
         </div>
         <div class="foot-legal"><a href="/integritet.html">Integritet & cookies</a><a href="/villkor.html">Villkor</a><button type="button" id="cookie-settings">Cookieinställningar</button></div>
-        <div class="foot-bottom"><span>© ${new Date().getFullYear()} Elevkåren vid Praktiska Gymnasiet Kalmar</span><a href="/login.html">Logga in</a></div>
+        <div class="foot-bottom"><span>© ${new Date().getFullYear()} Elevkåren vid Praktiska Gymnasiet Kalmar</span><a href="${account?'/profil.html':'/login.html'}">${account?'Min profil':'Logga in'}</a></div>
       </div></footer>`;
 
     const hdr = $('#hdr'), bar = $('#progress');
@@ -125,7 +126,7 @@
       return;
     }
     makeAnalyticsId();
-    if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/login')) return;
+    if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/login') || location.pathname.startsWith('/profil')) return;
 
     analyticsActive = true;
     analyticsCurrentPath = location.pathname.slice(0, 180) || '/';
@@ -444,7 +445,7 @@
   };
 
   (async function init() {
-    try { S = await api('/api/settings'); } catch {}
+    await Promise.all([api('/api/settings').then(d=>S=d).catch(()=>{}),api('/api/auth/me',{cache:'no-store',credentials:'same-origin'}).then(d=>account=d).catch(()=>{})]);
     buildChrome();
 
     initCookieConsent();

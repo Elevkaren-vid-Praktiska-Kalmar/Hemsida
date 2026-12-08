@@ -11,6 +11,8 @@ const AnalyticsDaily = require('../models/AnalyticsDaily');
 const AnalyticsVisitorDay = require('../models/AnalyticsVisitorDay');
 const AnalyticsRecentEvent = require('../models/AnalyticsRecentEvent');
 const { withAnalyticsWrite } = require('../utils/analytics-write');
+const { getUser } = require('../middleware/auth');
+const AccountAnalytics = require('../models/AccountAnalytics');
 const { h, str, isEmail } = require('../utils');
 const { normalizeMemberInput, submitMemberToEbas } = require('../services/ebas');
 
@@ -42,7 +44,7 @@ function analyticsPath(value) {
   const raw = String(value || '').slice(0, 240);
   if (!raw.startsWith('/') || raw.startsWith('//')) return '';
   const clean = raw.split(/[?#]/)[0].replace(/\/{2,}/g, '/');
-  if (/^\/(?:admin|api|login)(?:\/|$)/i.test(clean)) return '';
+  if (/^\/(?:admin|api|login|profil)(?:\/|\.html$|$)/i.test(clean)) return '';
   return clean.replace(/[^a-zA-Z0-9/_\-.åäöÅÄÖ]/g, '').slice(0, 180) || '/';
 }
 
@@ -86,6 +88,17 @@ router.post(
     if ((await Setting.get()).analyticsEnabled === false) return res.status(204).end();
     const now = new Date();
     const day = now.toISOString().slice(0, 10);
+    // Authenticated account activity is kept separate from anonymous aggregates.
+    // Opt-out means no collection while signed in, even with browser cookie consent.
+    const account = await getUser(req);
+    if (account) {
+      if (account.personalAnalytics === true) {
+        const field = type === 'pageview' ? 'pageViews' : type === 'click' ? 'clicks' : 'seconds';
+        const count = type === 'duration' ? Math.max(1,Math.min(3600,Math.round(Number(req.body?.seconds)||1))) : 1;
+        await AccountAnalytics.updateOne({userId:account._id,day},{$inc:{[field]:count},$setOnInsert:{expiresAt:new Date(now.getTime()+30*86400000)}},{upsert:true});
+      }
+      return res.status(204).end();
+    }
     const visitorHash = analyticsKey(visitorId + ':' + day);
     const pathKey = analyticsKey(path);
     const expiresAt = new Date(now.getTime() + 730 * 24 * 60 * 60 * 1000);

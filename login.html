@@ -40,16 +40,36 @@
   </section>
   <section class="login-form">
     <div class="login-card">
-      <span class="eyebrow">Adminpanel</span>
+      <span class="eyebrow">Ditt konto · Elevkåren</span>
       <h1>Logga in</h1>
-      <p class="sub">Endast för elevkårens administratörer.</p>
+      <p class="sub">Logga in för att hantera din profil och dina inställningar.</p>
       <form class="form" id="login-form" novalidate>
         <div class="field"><label for="email">E-post</label><input id="email" name="email" type="email" autocomplete="username" required autofocus></div>
         <div class="field"><label for="password">Lösenord</label><div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" id="toggle-pw">Visa</button></div></div>
         <div id="err" class="notice" role="alert" hidden></div>
         <button class="btn btn-wine btn-xl" type="submit">Logga in</button>
       </form>
-      <p class="note">Inloggningsuppgifter hanteras av administratörer i adminpanelen.</p>
+      <p class="note" id="login-switch">Inget konto än? <button type="button" class="text-button" id="show-register">Skapa konto</button></p>
+      <form class="form account-register" id="register-form" hidden>
+        <p class="eyebrow" id="register-progress">Steg 1 av 2 · Dina uppgifter</p>
+        <div class="account-progress" aria-hidden="true"><span id="register-bar"></span></div>
+        <div id="register-step-one" class="account-step">
+          <div class="account-row"><div class="field"><label for="firstName">Förnamn</label><input id="firstName" name="firstName" required maxlength="60" autocomplete="given-name"></div><div class="field"><label for="lastName">Efternamn</label><input id="lastName" name="lastName" required maxlength="60" autocomplete="family-name"></div></div>
+          <div class="field"><label for="reg-email">E-postadress</label><input id="reg-email" name="email" type="email" required maxlength="200" autocomplete="email"></div>
+          <div class="field"><label for="reg-phone">Telefonnummer</label><input id="reg-phone" name="phone" type="tel" required maxlength="40" autocomplete="tel"></div>
+          <div class="field"><label for="reg-class">Klass</label><input id="reg-class" name="schoolClass" maxlength="40" required placeholder="Exempel: EE26"></div>
+          <button type="button" class="btn btn-wine btn-xl" id="register-next">Fortsätt →</button>
+        </div>
+        <div id="register-step-two" class="account-step" hidden>
+          <div class="field"><label for="reg-password">Lösenord (minst 10 tecken)</label><input id="reg-password" name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password" required></div>
+          <div class="field"><label for="reg-confirm">Upprepa lösenord</label><input id="reg-confirm" name="confirm" type="password" required autocomplete="new-password"></div>
+          <label class="account-check"><input name="acceptTerms" type="checkbox" required> Jag har läst <a href="/villkor.html" target="_blank" rel="noopener">villkoren</a> och <a href="/integritet.html" target="_blank" rel="noopener">integritetsinformationen</a>.</label>
+          <p class="muted small">Ett konto är inte ett medlemskap i eBas. Frivillig statistik kan aktiveras separat i profilen. E-post och telefon verifieras inte automatiskt.</p>
+          <button class="btn btn-wine btn-xl" type="submit">Skapa mitt konto</button><button type="button" class="text-button" id="register-back">← Tillbaka</button>
+        </div>
+        <p id="register-error" role="alert" class="notice" hidden></p>
+        <p class="note">Har du redan ett konto? <button type="button" id="show-login" class="text-button">Logga in</button></p>
+      </form>
     </div>
   </section>
 </main>
