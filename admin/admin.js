@@ -515,15 +515,6 @@
           <h2>eBas-registrering</h2>
           <div class="field"><label>Länk till eBas vanliga registreringssida</label><input name="memberLink" type="url" required value="${esc(settings.memberLink || '')}"></div>
           <p class="hint">Elever kan alltid gå vidare till den vanliga registreringen hos eBas. Länken visas även om webbregistreringen stängs av.</p>
-          <section class="card"><h2>Informationspopup</h2>
-          <p class="muted">Avstängd som standard. Visas högst en gång per valt intervall i samma webbläsarflik, endast på valda sidor.</p>
-          <label><input type="checkbox" name="noticeEnabled" ${s.noticeEnabled ? 'checked' : ''}> Aktivera informationspopup</label>
-          <div class="field"><label>Rubrik</label><input name="noticeTitle" maxlength="100" value="${esc(s.noticeTitle || '')}"></div>
-          <div class="field"><label>Meddelande</label><textarea name="noticeText" maxlength="500">${esc(s.noticeText || '')}</textarea></div>
-          <div class="field"><label>Minsta intervall (minuter)</label><input name="noticeMinutes" type="number" min="1" max="1440" value="${Number(s.noticeMinutes) || 5}"></div>
-          <div class="field"><label>Visa på sidor</label>${[['all','Alla publika sidor'],['home','Startsida'],['about','Om oss'],['board','Styrelsen'],['news','Nyheter'],['article','Artiklar'],['member','Bli medlem'],['contact','Kontakt'],['privacy','Integritet'],['terms','Villkor']].map(([key,label]) => `<label><input type="checkbox" name="noticePages" value="${key}" ${(s.noticePages || []).includes(key) ? 'checked' : ''}> ${label}</label>`).join('')}</div>
-          <button type="button" class="btn btn-sm" id="notice-preview">Förhandsvisa text</button>
-        </section>
         <button class="btn btn-primary" type="submit">Spara inställningar</button>
         </section>
       </form>`;
@@ -565,6 +556,15 @@
           <div class="field"><label>Adress</label><input name="address" value="${esc(s.address)}"></div>
           <div class="row2"><div class="field"><label>Instagram (länk)</label><input name="instagram" type="url" placeholder="https://instagram.com/…" value="${esc(s.instagram)}"></div><div class="field"><label>Facebook (länk)</label><input name="facebook" type="url" value="${esc(s.facebook)}"></div></div>
           <div class="field"><label>TikTok (länk)</label><input name="tiktok" type="url" value="${esc(s.tiktok)}"></div></section>
+          <section class="card"><h2>Informationspopup</h2>
+          <p class="muted">Avstängd som standard. Visas högst en gång per valt intervall i samma webbläsarflik, endast på valda sidor.</p>
+          <label><input type="checkbox" name="noticeEnabled" ${s.noticeEnabled ? 'checked' : ''}> Aktivera informationspopup</label>
+          <div class="field"><label>Rubrik</label><input name="noticeTitle" maxlength="100" value="${esc(s.noticeTitle || '')}"></div>
+          <div class="field"><label>Meddelande</label><textarea name="noticeText" maxlength="500">${esc(s.noticeText || '')}</textarea></div>
+          <div class="field"><label>Minsta intervall (minuter)</label><input name="noticeMinutes" type="number" min="1" max="1440" value="${Number(s.noticeMinutes) || 5}"></div>
+          <div class="field"><label>Visa på sidor</label>${[['all','Alla publika sidor'],['home','Startsida'],['about','Om oss'],['board','Styrelsen'],['news','Nyheter'],['article','Artiklar'],['member','Bli medlem'],['contact','Kontakt'],['privacy','Integritet'],['terms','Villkor']].map(([key,label]) => `<label><input type="checkbox" name="noticePages" value="${key}" ${(s.noticePages || []).includes(key) ? 'checked' : ''}> ${label}</label>`).join('')}</div>
+          <button type="button" class="btn btn-sm" id="notice-preview">Förhandsvisa text</button>
+        </section>
         <button class="btn btn-primary" type="submit">Spara inställningar</button>
       </form>`;
     const drawHero = () => {
