@@ -313,7 +313,7 @@ router.post(
     const password = String(req.body.password || '');
     if (!isEmail(email)) return res.status(400).json({ error: 'Ogiltig e-postadress.' });
     if (!validPassword(password)) return res.status(400).json({ error: `Lösenordet måste vara minst ${MIN_PW} tecken.` });
-    if (await User.exists({ email })) return res.status(409).json({ error: 'E-postadressen används redan.' });
+    if (email === String(process.env.ADMIN_EMAIL||'').trim().toLowerCase() || await User.exists({ email })) return res.status(409).json({ error: 'E-postadressen kan inte användas.' });
 
     const u = await User.create({
       email,

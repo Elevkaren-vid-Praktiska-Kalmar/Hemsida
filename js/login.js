@@ -1,45 +1,21 @@
-(async () => {
-  try {
-    const me = await fetch('/api/auth/me', { credentials: 'same-origin' });
-    if (me.ok) return location.replace('/admin/');
-    if (me.status === 503) {
-      const d = await me.json().catch(() => ({}));
-      const box = document.getElementById('err');
-      box.textContent = d.error || 'Servern är inte redo.';
-      box.hidden = false;
-    }
-  } catch {
-    const box = document.getElementById('err');
-    box.textContent = 'Kan inte nå servern. Kör sajten via "npm start" eller Netlify – inte genom att öppna filen direkt.';
-    box.hidden = false;
+(() => {
+  const $=id=>document.getElementById(id), login=$('login-form'), register=$('register-form');
+  const err=$('err'), re=$('register-error');
+  function error(box,text){box.textContent=text;box.hidden=!text;}
+  async function send(path,data){const res=await fetch('/api/auth/'+path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await res.json();if(!res.ok)throw Error(d.error||'Något gick fel.');return d;}
+  const redirect=()=>location.replace('/profil.html');
+  fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'}).then(res=>{if(res.ok)redirect();}).catch(()=>{});
+  function step(two){
+    $('register-step-one').hidden=two;$('register-step-two').hidden=!two;
+    $('register-progress').textContent=two?'Steg 2 av 2 · Säkerhet':'Steg 1 av 2 · Dina uppgifter';
+    $('register-bar').classList.toggle('complete',two);
+    error(re,'');
   }
-  const form = document.getElementById('login-form');
-  const err = document.getElementById('err');
-  document.getElementById('toggle-pw').addEventListener('click', (e) => {
-    const f = form.password;
-    f.type = f.type === 'password' ? 'text' : 'password';
-    e.currentTarget.textContent = f.type === 'password' ? 'Visa' : 'Dölj';
-  });
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    err.hidden = true;
-    const btn = form.querySelector('button');
-    btn.disabled = true;
-    try {
-      if (!form.email.value || !form.password.value) throw new Error('Fyll i e-post och lösenord.');
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ email: form.email.value, password: form.password.value }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Inloggningen misslyckades.');
-      location.href = '/admin/';
-    } catch (ex) {
-      err.textContent = ex.message;
-      err.hidden = false;
-      btn.disabled = false;
-    }
-  });
+  function mode(on){login.hidden=on;register.hidden=!on;$('login-switch').hidden=on;document.querySelector('.login-card h1').textContent=on?'Skapa konto':'Logga in';document.querySelector('.login-card .sub').textContent=on?'Välkommen till elevkårens digitala gemenskap.':'Logga in för att hantera din profil och dina inställningar.';error(re,'');error(err,'');if(on){step(false);$('firstName').focus();}else $('email').focus();}
+  $('show-register').onclick=()=>mode(true);$('show-login').onclick=()=>mode(false);
+  $('register-next').onclick=()=>{for(const el of $('register-step-one').querySelectorAll('input'))if(!el.reportValidity())return;step(true);$('reg-password').focus();};
+  $('register-back').onclick=()=>step(false);
+  $('toggle-pw').onclick=e=>{const el=$('password');el.type=el.type==='password'?'text':'password';e.currentTarget.textContent=el.type==='password'?'Visa':'Dölj';};
+  login.onsubmit=async e=>{e.preventDefault();const button=login.querySelector('[type=submit]');button.disabled=true;error(err,'');try{await send('login',{email:$('email').value,password:$('password').value});redirect();}catch(ex){error(err,ex.message);}finally{button.disabled=false;}};
+  register.onsubmit=async e=>{e.preventDefault();if(!$('register-step-one').hidden){$('register-next').click();return;}const button=register.querySelector('[type=submit]');const d=Object.fromEntries(new FormData(register));if(d.password!==d.confirm)return error(re,'Lösenorden matchar inte.');if(new TextEncoder().encode(d.password).length>72)return error(re,'Lösenordet är för långt.');d.acceptTerms=register.elements.acceptTerms.checked;delete d.confirm;button.disabled=true;error(re,'');try{await send('register',d);redirect();}catch(ex){error(re,ex.message);}finally{button.disabled=false;}};
 })();

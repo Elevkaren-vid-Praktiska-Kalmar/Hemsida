@@ -13,7 +13,7 @@ const Session = require('../models/Session');
     console.error('MONGODB_URI, ADMIN_EMAIL och ADMIN_PASSWORD måste vara satta i .env');
     process.exit(1);
   }
-  await mongoose.connect(process.env.MONGODB_URI);
+  await mongoose.connect(process.env.MONGODB_URI,{dbName:process.env.MONGODB_DATABASE||'Webbplats'});
   const passwordHash = await bcrypt.hash(password, 12);
   const user = await User.findOneAndUpdate(
     { email },
