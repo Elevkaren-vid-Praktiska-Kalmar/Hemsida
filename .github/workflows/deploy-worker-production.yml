@@ -129,10 +129,12 @@ jobs:
           check /profil.html 'id="profile-content"' "$RUNNER_TEMP/profile-explicit.html"
           check /login 'id="login-form"' "$RUNNER_TEMP/login.html"
           check /js/account-api.js 'readAccountResponse' "$RUNNER_TEMP/account-api.js"
+          check /js/comments.js 'initArticleComments' "$RUNNER_TEMP/comments.js"
+          check /nyhet.html 'id="comments-section"' "$RUNNER_TEMP/article.html"
           check /api/health '"ok":true' "$RUNNER_TEMP/health.json"
           echo "Checking POST /api/auth/login"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/login-error.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{"email":"ci-smoke-test@example.invalid","password":"invalid-smoke-test-password"}' "$base/api/auth/login")
           echo "/api/auth/login HTTP $code"
           test "$code" = 401
-          node -e "const fs=require('node:fs'); const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/login-error.json','utf8').replace(/^\\uFEFF/,'')); if(d.error!=='E-postadress eller lösenord är felaktigt.')process.exit(1)"
+          node -e "const fs=require('node:fs'); const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/login-error.json','utf8').replace(/^\\uFEFF/,'')); if(d.error!=='E-postadress eller lösenord är felaktigt.'){console.error('Unexpected login error for synthetic invalid account:',JSON.stringify(d.error));process.exit(1)}"
           echo "Public profile, login assets, database health and login endpoint smoke tests passed."

@@ -11,7 +11,10 @@ const AnalyticsDaily = require('../models/AnalyticsDaily');
 const AnalyticsVisitorDay = require('../models/AnalyticsVisitorDay');
 const AnalyticsRecentEvent = require('../models/AnalyticsRecentEvent');
 const { withAnalyticsWrite } = require('../utils/analytics-write');
-const { getUser } = require('../middleware/auth');
+const { getUser, requireAuth } = require('../middleware/auth');
+const User=require('../models/User');
+const Comment=require('../models/Comment');
+const {avatarUrl}=require('../utils/accounts');
 const AccountAnalytics = require('../models/AccountAnalytics');
 const { h, str, isEmail } = require('../utils');
 const { normalizeMemberInput, submitMemberToEbas } = require('../services/ebas');
@@ -29,6 +32,13 @@ router.get(
   })
 );
 
+router.get('/avatars/:key',h(async(req,res)=>{
+  if(!/^[0-9a-f]{32}$/.test(req.params.key))return res.status(404).end();
+  const user=await User.findOne({avatarKey:req.params.key}).select('avatarKey +avatarData');
+  if(!user?.avatarData)return res.status(404).end();
+  res.set({'Content-Type':'image/jpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+  res.send(user.avatarData);
+}));
 router.get('/health', (req, res) => res.json({ ok: true }));
 // Privacy-first analytics: no analytics request is accepted until the visitor has
 // actively selected "all". Raw visitor hashes live for at most 48 hours; only
@@ -276,6 +286,37 @@ router.get(
   })
 );
 
+const commentLimiter=rateLimit({windowMs:15*60000,limit:20,standardHeaders:true,legacyHeaders:false,message:{error:'Du har skickat för många kommentarer. Försök igen senare.'}});
+router.get('/posts/:slug/comments',h(async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  const post=await Post.findOne({slug:req.params.slug,...published()}).select('_id').lean();
+  if(!post)return res.status(404).json({error:'Artikeln hittades inte.'});
+  const account=await getUser(req);
+  const page=Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1));
+  const query={postId:post._id,$or:[{hidden:false},...(account?[{userId:account._id}]:[])]};
+  const rows=await Comment.find(query).sort({createdAt:-1,_id:-1}).skip((page-1)*25).limit(26).lean();
+  const authors=await User.find({_id:{$in:rows.map(c=>c.userId)}}).select('name firstName lastName schoolClass avatarKey').lean();
+  const byId=new Map(authors.map(a=>[String(a._id),a]));
+  res.json({hasMore:rows.length>25,comments:rows.slice(0,25).filter(c=>byId.has(String(c.userId))).map(c=>{
+    const author=byId.get(String(c.userId));
+    return {id:String(c._id),body:c.body,createdAt:c.createdAt,hidden:c.hidden===true,own:!!account&&String(account._id)===String(c.userId),author:{name:author.name||'Användare',schoolClass:author.schoolClass||'',avatarUrl:avatarUrl(author)}};
+  })});
+}));
+router.post('/posts/:slug/comments',requireAuth,commentLimiter,h(async(req,res)=>{
+  if(!req.is('application/json')||req.get('sec-fetch-site')==='cross-site')return res.status(400).json({error:'Ogiltig begäran.'});
+  const body=typeof req.body?.body==='string'?req.body.body.trim():'';
+  if(!body||body.length>1000||req.body.publicConfirmed!==true)return res.status(400).json({error:'Skriv en kommentar och bekräfta att den blir offentlig.'});
+  const post=await Post.findOne({slug:req.params.slug,...published()}).select('_id').lean();
+  if(!post)return res.status(404).json({error:'Artikeln hittades inte.'});
+  const row=await Comment.create({postId:post._id,userId:req.user._id,body});
+  res.status(201).json({id:String(row._id)});
+}));
+router.delete('/comments/:id',requireAuth,h(async(req,res)=>{
+  if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'Otillåten begäran.'});
+  const row=await Comment.findOneAndDelete({_id:req.params.id,userId:req.user._id});
+  if(!row)return res.status(404).json({error:'Kommentaren hittades inte.'});
+  res.json({ok:true});
+}));
 const contactLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,

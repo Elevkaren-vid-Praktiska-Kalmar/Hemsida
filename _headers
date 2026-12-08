@@ -22,3 +22,6 @@
   Cache-Control: no-store
 /login.html
   Cache-Control: no-store
+
+/js/*
+  Cache-Control: no-cache

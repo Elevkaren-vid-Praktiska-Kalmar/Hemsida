@@ -10,6 +10,9 @@ const { getUser, requireAuth } = require('../middleware/auth');
 const { h, str, isEmail } = require('../utils');
 const { profileInput,validPassword,deviceLabel,publicProfile } = require('../utils/accounts');
 const { withAnalyticsWrite } = require('../utils/analytics-write');
+const {decodeAvatar}=require('../utils/profile-image');
+const Comment=require('../models/Comment');
+const Post=require('../models/Post');
 const limiter = rateLimit({ windowMs:15*60000,limit:10,standardHeaders:true,legacyHeaders:false,message:{error:'För många försök. Försök igen om en stund.'} });
 const registerLimiter = rateLimit({windowMs:60*60000,limit:5,standardHeaders:true,legacyHeaders:false,message:{error:'För många registreringsförsök. Försök igen senare.'}});
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing',12);
@@ -61,10 +64,29 @@ router.get('/me',requireAuth,(req,res)=>res.json(publicProfile(req.user)));
 router.put('/profile',requireAuth,h(async(req,res)=>{
   const profile=profileInput(req.body);
   if(!profile)return res.status(400).json({error:'Kontrollera namn, telefonnummer och klass.'});
-  if(['navy','wine','forest','violet'].includes(req.body.avatarColor))profile.avatarColor=req.body.avatarColor;
+
   // Email is deliberately not changed without a verification workflow.
   await User.updateOne({_id:req.user._id},{$set:profile},{runValidators:true});
   res.json(publicProfile(await User.findById(req.user._id)));
+}));
+const avatarLimiter=rateLimit({windowMs:15*60000,limit:12,standardHeaders:true,legacyHeaders:false,message:{error:'För många bildändringar. Försök igen senare.'}});
+router.put('/avatar',requireAuth,avatarLimiter,h(async(req,res)=>{
+  const data=decodeAvatar(req.body?.image);
+  if(!data)return res.status(400).json({error:'Välj en giltig JPG-bild som är högst 512 × 512 pixlar och 300 KB.'});
+  const u=await User.findOneAndUpdate({_id:req.user._id},{$set:{avatarKey:crypto.randomBytes(16).toString('hex'),avatarData:data}},{new:true});
+  if(!u)return res.status(401).json({error:'Du är inte inloggad.'});
+  res.json(publicProfile(u));
+}));
+router.delete('/avatar',requireAuth,avatarLimiter,h(async(req,res)=>{
+  const u=await User.findOneAndUpdate({_id:req.user._id},{$set:{avatarKey:''},$unset:{avatarData:1}},{new:true});
+  if(!u)return res.status(401).json({error:'Du är inte inloggad.'});
+  res.json(publicProfile(u));
+}));
+router.get('/comments',requireAuth,h(async(req,res)=>{
+  const rows=await Comment.find({userId:req.user._id}).sort({createdAt:-1}).select('postId body hidden createdAt').lean();
+  const posts=await Post.find({_id:{$in:rows.map(c=>c.postId)}}).select('title slug status publishedAt').lean();
+  const byId=new Map(posts.map(p=>[String(p._id),p]));
+  res.json(rows.map(c=>{const p=byId.get(String(c.postId));return {id:String(c._id),postId:String(c.postId),body:c.body,hidden:c.hidden,createdAt:c.createdAt,article:p?.title||'Borttagen artikel',slug:p?.status==='published'&&new Date(p.publishedAt)<=new Date()?p.slug:''};}));
 }));
 router.get('/sessions',requireAuth,h(async(req,res)=>{
   const sessions=await Session.find({userId:req.user._id,version:req.user.authVersion||0,expiresAt:{$gt:new Date()}}).sort({createdAt:-1}).lean();

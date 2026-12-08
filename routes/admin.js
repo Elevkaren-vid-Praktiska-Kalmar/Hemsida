@@ -18,6 +18,9 @@ const Session = require('../models/Session');
 const AccountAnalytics = require('../models/AccountAnalytics');
 const { validPassword, canManage, isAdmin, isProtectedAccount } = require('../utils/accounts');
 const Media = require('../models/Media');
+const Comment=require('../models/Comment');
+const {avatarUrl}=require('../utils/accounts');
+const {trashDates,activeMessages,liveTrash}=require('../utils/message-trash');
 
 router.use(requireAuth);
 router.use((req,res,next)=>isAdmin(req.user)?next():res.status(403).json({error:'Du saknar administratörsbehörighet.'}));
@@ -58,7 +61,7 @@ router.get(
       Post.countDocuments({ status: 'published' }),
       Post.countDocuments({ status: 'draft' }),
       Member.countDocuments(),
-      Message.countDocuments({ read: false }),
+      Message.countDocuments({ read: false, ...activeMessages() }),
       User.countDocuments(),
       Post.find().sort({ updatedAt: -1 }).limit(5).select('title status publishedAt slug'),
     ]);
@@ -239,6 +242,7 @@ router.delete(
   requirePermission('posts'),
   h(async (req, res) => {
     const p = await Post.findByIdAndDelete(req.params.id);
+    if(p)await Comment.deleteMany({postId:p._id});
     p ? res.json({ ok: true }) : notFound(res);
   })
 );
@@ -403,6 +407,7 @@ router.delete(
       await User.findByIdAndDelete(req.params.id);
       await Session.deleteMany({userId:u._id});
       await AccountAnalytics.deleteMany({userId:u._id});
+      await Comment.deleteMany({userId:u._id});
     });
     res.json({ ok: true });
   })
@@ -488,7 +493,12 @@ router.put(
 
 /* ---------- Meddelanden och begäran om personuppgifter ---------- */
 router.get('/messages', requirePermission('messages'), h(async (req, res) => {
-  res.json(await Message.find().sort({ createdAt: -1 }).limit(200).lean());
+  const trash=req.query.folder==='trash';
+  const page=Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1));
+  const filter=trash?liveTrash():activeMessages();
+  res.set('Cache-Control','no-store');
+  const [items,total,inboxCount,trashCount]=await Promise.all([Message.find(filter).sort(trash?{purgeAt:1}:{createdAt:-1}).skip((page-1)*50).limit(50).lean(),Message.countDocuments(filter),Message.countDocuments(activeMessages()),Message.countDocuments(liveTrash())]);
+  res.json({items,total,page,pages:Math.max(1,Math.ceil(total/50)),inboxCount,trashCount});
 }));
 
 router.patch(
@@ -501,7 +511,7 @@ router.patch(
     if (['normal', 'high', 'urgent'].includes(req.body.priority)) update.priority = req.body.priority;
     if (['general', 'membership', 'privacy', 'technical', 'other'].includes(req.body.category)) update.category = req.body.category;
     if (typeof req.body.identityVerified === 'boolean') update.identityVerified = req.body.identityVerified;
-    const m = await Message.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+    const m = await Message.findOneAndUpdate({_id:req.params.id,...activeMessages()}, update, { new: true, runValidators: true });
     m ? res.json(m) : notFound(res);
   })
 );
@@ -510,11 +520,11 @@ router.get(
   '/messages/:id/export',
   requirePermission('messages'),
   h(async (req, res) => {
-    const request = await Message.findById(req.params.id).lean();
+    const request = await Message.findOne({_id:req.params.id,...activeMessages()}).lean();
     if (!request || request.category !== 'privacy' || request.requestType !== 'access') return res.status(404).json({ error: 'Registerutdraget hittades inte.' });
     if (!request.identityVerified) return res.status(403).json({ error: 'Identiteten måste kontrolleras och markeras som verifierad innan ett registerutdrag kan skapas.' });
     const email = String(request.email || '').toLowerCase();
-    const emailMatch = { $expr: { $eq: [{ $toLower: '$email' }, email] } };
+    const emailMatch = { $expr: { $eq: [{ $toLower: '$email' }, email] }, $or:[activeMessages(),liveTrash()] };
     const related = await Message.find({ ...emailMatch, category: { $ne: 'privacy' } }).sort({ createdAt: 1 }).select('name email subject message createdAt category status').lean();
     res.set('Cache-Control', 'no-store');
     res.json({
@@ -533,9 +543,61 @@ router.delete(
   '/messages/:id',
   requirePermission('messages'),
   h(async (req, res) => {
-    const m = await Message.findByIdAndDelete(req.params.id);
-    m ? res.json({ ok: true }) : notFound(res);
+    await Message.init(); // do not accept trash moves until the TTL index is initialized
+    const m=await Message.findOneAndUpdate({_id:req.params.id,...activeMessages()},{$set:trashDates()},{new:true});
+    m?res.json({ok:true,purgeAt:m.purgeAt}):notFound(res);
   })
 );
 
+router.post('/messages/:id/restore',requirePermission('messages'),h(async(req,res)=>{
+  const m=await Message.findOneAndUpdate({_id:req.params.id,...liveTrash()},{$set:{trashedAt:null},$unset:{purgeAt:1}},{new:true});
+  m?res.json({ok:true}):notFound(res);
+}));
+const listPage=req=>Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1));
+router.get('/comments',requirePermission('comments'),h(async(req,res)=>{
+  const page=listPage(req);
+  const filter=req.query.hidden==='true'?{hidden:true}:req.query.hidden==='false'?{hidden:false}:{};
+  const [rows,total]=await Promise.all([Comment.find(filter).sort({createdAt:-1}).skip((page-1)*40).limit(40).lean(),Comment.countDocuments(filter)]);
+  const [authors,posts]=await Promise.all([User.find({_id:{$in:rows.map(r=>r.userId)}}).select('name schoolClass avatarKey').lean(),Post.find({_id:{$in:rows.map(r=>r.postId)}}).select('title slug').lean()]);
+  const people=new Map(authors.map(a=>[String(a._id),a])),articles=new Map(posts.map(p=>[String(p._id),p]));
+  res.set('Cache-Control','no-store');
+  res.json({page,pages:Math.max(1,Math.ceil(total/40)),total,items:rows.map(row=>{
+    const a=people.get(String(row.userId)),p=articles.get(String(row.postId));
+    return {id:String(row._id),body:row.body,hidden:row.hidden,createdAt:row.createdAt,author:a?.name||'Borttaget konto',schoolClass:a?.schoolClass||'',avatarUrl:avatarUrl(a),article:p?.title||'Borttagen artikel'};
+  })});
+}));
+router.patch('/comments/:id',requirePermission('comments'),h(async(req,res)=>{
+  if(typeof req.body?.hidden!=='boolean')return res.status(400).json({error:'Ogiltigt val.'});
+  const row=await Comment.findByIdAndUpdate(req.params.id,{$set:{hidden:req.body.hidden}},{new:true});
+  row?res.json({ok:true}):notFound(res);
+}));
+router.get('/avatars',requirePermission('avatars'),h(async(req,res)=>{
+  const page=listPage(req);
+  const users=(await User.find({avatarKey:{$regex:'^[0-9a-f]{32}$'},role:{$ne:'superadmin'}}).select('name schoolClass avatarKey role permissions selfRegistered email').sort({updatedAt:-1}).lean()).filter(u=>canManage(req.user,u));
+  res.set('Cache-Control','no-store');
+  res.json({page,pages:Math.max(1,Math.ceil(users.length/30)),total:users.length,items:users.slice((page-1)*30,page*30).map(u=>({id:String(u._id),name:u.name,schoolClass:u.schoolClass,avatarUrl:avatarUrl(u)}))});
+}));
+router.delete('/avatars/:id',requirePermission('avatars'),h(async(req,res)=>{
+  const u=await User.findById(req.params.id);
+  if(!u||!canManage(req.user,u))return notFound(res);
+  const result=await User.updateOne({_id:u._id,avatarKey:u.avatarKey},{$set:{avatarKey:''},$unset:{avatarData:1}});
+  if(!result.matchedCount)return res.status(409).json({error:'Profilbilden har ändrats. Ladda om listan.'});
+  res.json({ok:true});
+}));
+router.get('/sessions',requirePermission('sessions'),h(async(req,res)=>{
+  const page=listPage(req);
+  const active=await Session.find({expiresAt:{$gt:new Date()}}).select('userId version device createdAt expiresAt').sort({createdAt:-1}).lean();
+  const users=await User.find({_id:{$in:active.map(s=>s.userId)}}).select('name role permissions selfRegistered email authVersion').lean();
+  const people=new Map(users.filter(u=>canManage(req.user,u)).map(u=>[String(u._id),u]));
+  const rows=active.filter(s=>people.has(String(s.userId))&&s.version===(people.get(String(s.userId)).authVersion||0));
+  res.set('Cache-Control','no-store');
+  res.json({page,pages:Math.max(1,Math.ceil(rows.length/40)),total:rows.length,items:rows.slice((page-1)*40,page*40).map(s=>({id:String(s._id),name:people.get(String(s.userId)).name,device:s.device,createdAt:s.createdAt,expiresAt:s.expiresAt}))});
+}));
+router.delete('/sessions/:id',requirePermission('sessions'),h(async(req,res)=>{
+  const session=await Session.findById(req.params.id);
+  const u=session&&await User.findById(session.userId);
+  if(!u||!canManage(req.user,u))return notFound(res);
+  await Session.deleteOne({_id:session._id,userId:u._id});
+  res.json({ok:true});
+}));
 module.exports = router;
