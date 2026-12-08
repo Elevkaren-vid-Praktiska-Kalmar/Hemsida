@@ -215,3 +215,16 @@ tbody tr{transition:background .15s}tbody tr:hover{background:#faf8f4}
 .board-overview{display:flex;align-items:center;gap:24px;flex-wrap:wrap}.board-overview>div:first-child{display:grid;min-width:120px}.board-overview strong{font-size:2rem;color:var(--navy);line-height:1}.board-overview span{color:var(--muted);font-size:.8rem;margin-top:6px}.board-overview .field{flex:1;min-width:180px;margin:0}.member[hidden]{display:none!important}.member img{border-radius:16px}.member:hover{border-color:#b9b5c3}
 
 .trash-info{border-left:4px solid #aa864f;background:#fffaf0}.trash-info p{margin:8px 0 0}.cms-pagination{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin:22px 0;color:var(--muted);font-size:.85rem}.inbox-item[hidden]{display:none!important}.moderation-row{padding:18px 0;border-bottom:1px solid var(--line);display:grid;gap:10px}.moderation-row:last-child{border-bottom:0}.moderation-person{display:flex;align-items:center;gap:12px}.moderation-person>div{flex:1;min-width:0}.moderation-person small{display:block;color:var(--muted)}.moderation-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:14px;background:#f5f6f9;border-radius:12px}.cms-avatar{width:44px;height:44px;object-fit:cover;border-radius:50%;flex:none}.cms-avatar.initials{display:grid;place-items:center;background:var(--navy);color:#fff;font-weight:700}.avatar-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}.avatar-card{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;margin:0}.avatar-card .cms-avatar{width:96px;height:96px}.avatar-card .btn{margin-top:auto}.side nav{gap:2px}.side nav a{padding:9px 12px}.side-foot{padding-top:18px}
+
+.theme-control{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;font-size:.8rem}.theme-control select{background:#202744;color:#fff;border:1px solid #ffffff50;border-radius:8px;padding:8px;font:inherit}
+html[data-theme="dark"]{color-scheme:dark;--bg:#0e1425;--ink:#f2f3f8;--muted:#b9c1d5;--line:#ffffff26;--ok:#8dd3a6;--bad:#ffabb8}
+html[data-theme="dark"] :is(.card,.stat,.modal,.modal-head,.account-tabs,.users-intro,.inbox-item,.editor,.icon-btn,.btn:not(.btn-primary):not(.btn-ok):not(.btn-ghost),.field input,.field select,.field textarea,.mobile-bar){background:#1a2237;color:var(--ink);border-color:var(--line)}
+html[data-theme="dark"] :is(.field input,.field textarea,.field select,.editor){background:#111829}
+html[data-theme="dark"] :is(.moderation-text,.users-table-wrap tbody tr:hover,.account-tabs a:hover:not(.active),.permission-choice,.email-view,.trash-info){background:#222c44;color:var(--ink);border-color:var(--line)}
+html[data-theme="dark"] .account-tabs a.active{background:#78516b;color:#fff}
+html[data-theme="dark"] .btn-danger{color:#ffabb8;border-color:#a14d65}
+html[data-theme="dark"] .badge.pub{background:#244633;color:#b1e6bf}
+html[data-theme="dark"] .badge.draft{background:#39435b;color:#e3e7f2}
+html[data-theme="dark"] .badge.sched{background:#473b28;color:#ffdf9a}
+html[data-theme="dark"] .btn-ok{background:#28613c;color:#fff}
+html[data-theme="dark"] .board-overview strong{color:var(--ink)}
