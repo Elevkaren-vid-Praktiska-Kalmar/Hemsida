@@ -13,35 +13,44 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500;1,700&display=swap">
-<link rel="stylesheet" href="/css/style.css">
+<script src="/js/theme.js"></script><link rel="stylesheet" href="/css/style.css?v=6">
 </head>
 <body data-page="contact">
 <a class="skip" href="#main">Hoppa till innehållet</a>
 <div id="site-header"></div>
 <main id="main">
 <section class="page-hero"><div class="container"><span class="eyebrow">Kontakt</span><h1>Hör av dig.</h1><p>Har du frågor, idéer eller något du vill lyfta? Vi vill gärna höra från dig.</p></div></section>
-<section class="section"><div class="container contact-grid">
-  <div class="contact-info reveal">
-    <div><h3>E-post</h3><a id="c-email" href="mailto:kontakt@praktiskaelevkaren.se">kontakt@praktiskaelevkaren.se</a></div>
-    <div id="c-phone-wrap" hidden><h3>Telefon</h3><a id="c-phone" href="#"></a></div>
-    <div><h3>Adress</h3><span id="c-address">Praktiska Gymnasiet Kalmar</span></div>
-    <div id="c-social-wrap" hidden><h3>Följ oss</h3><span id="c-social"></span></div>
-  </div>
-  <div class="reveal" style="--d:.1s">
-    <form class="form" id="contact-form" novalidate>
-      <div class="field"><label for="f-name">Namn</label><input id="f-name" name="name" autocomplete="name" required maxlength="120"></div>
-      <div class="field"><label for="f-email">E-post</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
-      <div class="field"><label for="f-subject">Ämne</label><input id="f-subject" name="subject" maxlength="200"></div>
-      <div class="field"><label for="f-category">Vad gäller det?</label><select id="f-category" name="category"><option value="general">Allmän fråga</option><option value="membership">Medlemskap</option><option value="technical">Tekniskt problem</option><option value="other">Övrigt</option></select></div>
-      <div class="field"><label for="f-msg">Meddelande</label><textarea id="f-msg" name="message" required maxlength="5000"></textarea></div>
+<section class="section contact-section"><div class="container contact-grid">
+  <aside class="contact-info">
+    <span class="eyebrow">Vi lyssnar</span><h2>Din röst gör skillnad.</h2><p>Frågor om elevkåren, medlemskap eller webbplatsen? Välj vad ditt ärende gäller så hittar vi rätt.</p>
+    <div class="contact-detail"><span class="contact-icon" aria-hidden="true">✉</span><div><h3>E-post</h3><a id="c-email" href="mailto:kontakt@praktiskaelevkaren.se">kontakt@praktiskaelevkaren.se</a></div></div>
+    <div id="c-phone-wrap" class="contact-detail" hidden><span class="contact-icon" aria-hidden="true">☎</span><div><h3>Telefon</h3><a id="c-phone" href="#"></a></div></div>
+    <div class="contact-detail"><span class="contact-icon" aria-hidden="true">⌖</span><div><h3>Adress</h3><span id="c-address">Praktiska Gymnasiet Kalmar</span></div></div>
+    <div id="c-social-wrap" class="contact-detail" hidden><span class="contact-icon" aria-hidden="true">↗</span><div><h3>Följ oss</h3><span id="c-social"></span></div></div>
+    <div class="contact-privacy"><strong>Gäller det dina personuppgifter?</strong><p>Använd vårt särskilda formulär för integritetsärenden.</p><a href="/integritet.html#privacy-request-form">Integritet och registerutdrag →</a></div>
+  </aside>
+  <div class="contact-panel">
+    <span class="eyebrow">Nytt ärende</span><h2>Skicka ett meddelande</h2><p class="contact-intro">Fält markerade med * är obligatoriska. Vi svarar via e-post.</p>
+    <form class="form" id="contact-form">
+      <fieldset class="contact-topics"><legend>Vad gäller ditt ärende? *</legend><div class="topic-grid">
+      <label class="topic-option"><input type="radio" name="category" value="general" checked><span class="topic-symbol" aria-hidden="true">✦</span><span><strong>Allmän fråga</strong><small>Idéer, frågor och elevinflytande</small></span></label>
+      <label class="topic-option"><input type="radio" name="category" value="membership"><span class="topic-symbol" aria-hidden="true">♧</span><span><strong>Medlemskap</strong><small>Registrering och medlemsfrågor</small></span></label>
+      <label class="topic-option"><input type="radio" name="category" value="technical"><span class="topic-symbol" aria-hidden="true">⚙</span><span><strong>Tekniskt problem</strong><small>Webbplats, konto och inloggning</small></span></label>
+      <label class="topic-option"><input type="radio" name="category" value="other"><span class="topic-symbol" aria-hidden="true">…</span><span><strong>Övrigt</strong><small>Något annat du vill lyfta</small></span></label>
+      </div></fieldset>
+      <div class="contact-fields"><div class="field"><label for="f-name">Namn *</label><input id="f-name" name="name" autocomplete="name" required maxlength="120" placeholder="För- och efternamn"></div>
+      <div class="field"><label for="f-email">E-post *</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200" placeholder="namn@exempel.se"></div></div>
+      <div class="field"><label for="f-subject">Ämne</label><input id="f-subject" name="subject" maxlength="200" placeholder="En kort rubrik för ditt ärende"></div>
+      <div class="field"><label for="f-msg">Meddelande *</label><textarea id="f-msg" name="message" required minlength="5" maxlength="5000" rows="6" placeholder="Berätta hur vi kan hjälpa dig…" aria-describedby="contact-count contact-help"></textarea><div class="contact-field-meta"><small id="contact-help">Undvik känsliga personuppgifter och lösenord.</small><small id="contact-count">0 / 5000</small></div></div>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <div id="form-msg" role="status" hidden></div>
-      <div><button class="btn btn-wine btn-xl" type="submit">Skicka meddelande</button></div>
+      <p class="contact-disclosure">Dina uppgifter används för att hantera ärendet. Läs mer i vår <a href="/integritet.html">integritetsinformation</a>.</p>
+      <div id="form-msg" role="status" aria-live="polite" tabindex="-1" hidden></div>
+      <button class="btn btn-wine contact-submit" type="submit"><span>Skicka meddelande</span><span aria-hidden="true">→</span></button>
     </form>
   </div>
 </div></section>
 </main>
 <div id="site-footer"></div>
-<script src="/js/app.js" defer></script>
+<script src="/js/app.js?v=6" defer></script>
 </body>
 </html>

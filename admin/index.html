@@ -7,7 +7,7 @@
 <title>Adminpanel – Elevkåren</title>
 <link rel="icon" type="image/png" href="/images/logo-64.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap">
-<link rel="stylesheet" href="/admin/admin.css?v=4">
+<script src="/js/theme.js"></script><link rel="stylesheet" href="/admin/admin.css?v=6">
 </head>
 <body>
 <div class="shell">
@@ -26,7 +26,7 @@
       <a href="#sessions" data-nav="sessions" data-permission="sessions">▣ <span>Inloggade sessioner</span></a>
       <a href="#settings" data-nav="settings" data-permission="settings">⚙ <span>Inställningar</span></a>
     </nav>
-    <div class="side-foot">
+    <div class="side-foot"><label class="theme-control"><span>Utseende</span><select data-theme-select aria-label="Adminpanelens utseende"><option value="system">System</option><option value="light">Ljust</option><option value="dark">Mörkt</option></select></label>
       <a href="/profil">◉ Min profil</a>
       <a href="/" target="_blank" rel="noopener">↗ Visa webbplatsen</a>
       <div class="me" id="me"></div>

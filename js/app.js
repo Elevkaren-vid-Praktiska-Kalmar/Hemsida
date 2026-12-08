@@ -29,6 +29,7 @@
         <div class="nav-actions">
           <a class="btn btn-light btn-sm" href="/bli-medlem.html">Bli medlem</a>
           ${accountLink(true)}
+          <div class="nav-theme">${window.siteTheme?.markup()||''}</div>
           <button class="burger" id="burger" aria-label="Öppna meny" aria-expanded="false"><span></span><span></span></button>
         </div>
       </div></header><div class="progress" id="progress" aria-hidden="true"></div>`;
@@ -40,10 +41,11 @@
           <div><h4>Kontakt</h4><ul><li><a href="mailto:${esc(S.contactEmail || '')}">${esc(S.contactEmail || '')}</a></li>${S.phone ? `<li>${esc(S.phone)}</li>` : ''}<li>${esc(S.address || '')}</li></ul></div>
           <div><h4>Följ oss</h4><ul>${social().map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${n}</a></li>`).join('') || '<li style="opacity:.6">–</li>'}</ul></div>
         </div>
-        <div class="foot-legal"><a href="/integritet.html">Integritet & cookies</a><a href="/villkor.html">Villkor</a><button type="button" id="cookie-settings">Cookieinställningar</button></div>
+        <div class="foot-legal"><a href="/integritet.html">Integritet & cookies</a><a href="/villkor.html">Villkor</a><button type="button" id="cookie-settings">Cookieinställningar</button>${window.siteTheme?.markup()||''}</div>
         <div class="foot-bottom"><span>© ${new Date().getFullYear()} Elevkåren vid Praktiska Gymnasiet Kalmar</span><a href="${account?'/profil':'/login.html'}">${account?'Min profil':'Logga in'}</a></div>
       </div></footer>`;
 
+    window.siteTheme?.apply();
     const hdr = $('#hdr'), bar = $('#progress');
     let ticking = false;
     const onScroll = () => {
@@ -429,20 +431,25 @@
     },
     async member() {},
     async contact() {
-      $('#c-email').textContent = S.contactEmail; $('#c-email').href = 'mailto:' + S.contactEmail;
-      $('#c-address').textContent = S.address || '';
+      if(S.contactEmail){$('#c-email').textContent=S.contactEmail;$('#c-email').href='mailto:'+S.contactEmail;}
+      if(S.address)$('#c-address').textContent=S.address;
       if (S.phone) { $('#c-phone-wrap').hidden = false; $('#c-phone').textContent = S.phone; $('#c-phone').href = 'tel:' + S.phone.replace(/\s/g, ''); }
       if (social().length) { $('#c-social-wrap').hidden = false; $('#c-social').innerHTML = social().map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join(' · '); }
       const form = $('#contact-form'), msg = $('#form-msg');
+      const name=$('#f-name'),email=$('#f-email'),body=$('#f-msg'),count=$('#contact-count');
+      if(account){if(!name.value)name.value=account.name||'';if(!email.value)email.value=account.email||'';}
+      const updateCount=()=>count.textContent=body.value.length+' / 5000';
+      body.addEventListener('input',updateCount);updateCount();
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const btn = form.querySelector('button');
-        btn.disabled = true; msg.hidden = true;
+        const btn = form.querySelector('button[type=submit]');
+        if(!form.reportValidity())return;
+        btn.disabled = true; btn.setAttribute('aria-busy','true'); btn.firstElementChild.textContent='Skickar…'; msg.hidden = true;
         try {
           await api('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
-          msg.className = 'notice ok'; msg.textContent = 'Tack! Ditt meddelande har skickats. Vi återkommer så snart vi kan.'; form.reset();
+          msg.className = 'notice ok contact-result'; msg.textContent = '✓ Tack! Ditt ärende har skickats. Vi återkommer via e-post så snart vi kan.'; form.reset(); if(account){name.value=account.name||'';email.value=account.email||'';}updateCount();
         } catch (ex) { msg.className = 'notice'; msg.textContent = ex.message; }
-        msg.hidden = false; btn.disabled = false;
+        msg.hidden = false; msg.focus(); btn.disabled = false; btn.removeAttribute('aria-busy'); btn.firstElementChild.textContent='Skicka meddelande';
       });
     },
   };
