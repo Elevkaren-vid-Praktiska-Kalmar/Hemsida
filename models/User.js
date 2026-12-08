@@ -7,6 +7,8 @@ const PERMISSION_KEYS = Object.freeze([
   'messages',
   'settings',
   'users',
+  'admin_manage',
+  'admin_create',
   'membership',
   'analytics',
   'comments',
