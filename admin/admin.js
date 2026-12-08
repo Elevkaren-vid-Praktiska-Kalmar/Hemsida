@@ -227,8 +227,8 @@
   routes.board = async () => {
     // Render the page header and add button before requesting the current list.
     // A failed GET must never prevent an administrator from opening the create form.
-    view.innerHTML = '<div class="page-head"><div><h1>Styrelsen</h1><p class="muted">Ändringar syns direkt på webbplatsen.</p></div><button class="btn btn-primary" id="add">+ Lägg till person</button></div>' +
-      '<div id="board-list"><section class="card muted">Hämtar styrelsen…</section></div>';
+    view.innerHTML = '<div class="page-head"><div><h1>Styrelsehantering</h1><p class="muted">Hantera styrelsens offentliga presentation, bilder och ordning.</p></div><button class="btn btn-primary" id="add">+ Lägg till person</button></div>' +
+      '<section class="card board-overview"><div><strong id="board-count">–</strong><span>Styrelsemedlemmar</span></div><div class="field"><label for="board-search">Sök styrelsemedlem</label><input id="board-search" type="search" placeholder="Namn eller befattning" disabled></div><a class="btn btn-sm" href="/styrelsen.html" target="_blank" rel="noopener">Visa offentlig sida ↗</a></section><div id="board-list"><section class="card muted">Hämtar styrelsen…</section></div>';
 
     const form = (m = {}) =>
       '<form id="mf" novalidate>' +
@@ -331,7 +331,10 @@
           '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>' +
         '</div></div>'
     ).join('');
-    $('#board-list').innerHTML = members || '<div class="card muted">Inga personer ännu.</div>';
+    const boardList=$('#board-list'); if(!boardList)return;
+    boardList.innerHTML = members || '<div class="card muted">Inga personer ännu.</div>';
+    const search=$('#board-search'); $('#board-count').textContent=String(list.length); search.disabled=false;
+    search.oninput=()=>{const term=search.value.trim().toLocaleLowerCase('sv-SE');$$('.member',boardList).forEach(card=>{const m=list.find(x=>String(x._id)===card.dataset.id);card.hidden=![m?.name,m?.role,m?.email].some(v=>String(v||'').toLocaleLowerCase('sv-SE').includes(term));});};
   };
 
   routes.users = async (arg) => {
@@ -404,7 +407,7 @@
     const add=$('#add');if(add)add.onclick=()=>open();
     $('#user-search').oninput = (e) => {
       const term=e.target.value.trim().toLocaleLowerCase('sv-SE'); let count=0;
-      $('tr[data-id]',view).forEach(tr=>{
+      $$('tr[data-id]',view).forEach(tr=>{
         const u=users.find(x=>x._id===tr.dataset.id);
         const match=[u?.name,u?.email,u?.phone,u?.schoolClass].some(v=>String(v||'').toLocaleLowerCase('sv-SE').includes(term));
         tr.hidden=!match;if(match)count++;

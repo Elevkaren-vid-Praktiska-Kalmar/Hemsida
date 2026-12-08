@@ -6,18 +6,18 @@ const { isAdmin } = require('../utils/accounts');
 async function getUser(req) {
   const token = req.cookies && req.cookies.token;
   if (!token) return null;
-  try {
-    const { id, sid } = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    if (typeof sid !== 'string' || typeof id !== 'string') return null;
-    const session = await Session.findOne({ sid, userId: id, expiresAt: { $gt: new Date() } });
-    if (!session) return null;
-    const user = await User.findById(id).select('-passwordHash');
-    if (!user || (user.authVersion||0) !== session.version) return null;
-    req.session = session;
-    return user;
-  } catch {
-    return null;
-  }
+  let claims;
+  try { claims=jwt.verify(token,process.env.JWT_SECRET,{algorithms:['HS256']}); }
+  catch { return null; }
+  const {id,sid}=claims;
+  if(typeof sid!=='string'||typeof id!=='string'||!/^[0-9a-f]{24}$/i.test(id))return null;
+  // Do not turn a database outage into an incorrect "not logged in" response.
+  const session=await Session.findOne({sid,userId:id,expiresAt:{$gt:new Date()}});
+  if(!session)return null;
+  const user=await User.findById(id).select('-passwordHash');
+  if(!user||(user.authVersion||0)!==session.version)return null;
+  req.session=session;
+  return user;
 }
 
 function hasPermission(user, permission) {

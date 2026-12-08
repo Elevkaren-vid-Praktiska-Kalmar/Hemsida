@@ -108,7 +108,7 @@ test('staging deployment uploads runtime secrets from GitHub Actions', () => {
 test('board add-person button is available before the members-list request completes', () => {
   const source = fs.readFileSync(path.join(root, 'admin/admin.js'), 'utf8');
   const start = source.indexOf('  routes.board = async () => {');
-  const end = source.indexOf('  routes.users = async () => {', start);
+  const end = source.indexOf('  routes.users = async (arg) => {', start);
   assert.ok(start >= 0 && end > start, 'board route should exist');
   const board = source.slice(start, end);
   const renderButton = board.indexOf('id="add"');
@@ -139,7 +139,7 @@ test('admin board reads the public board endpoint while writes remain permission
   const adminSource = fs.readFileSync(path.join(root, 'admin/admin.js'), 'utf8');
   const publicSource = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const start = adminSource.indexOf('  routes.board = async () => {');
-  const end = adminSource.indexOf('  routes.users = async () => {', start);
+  const end = adminSource.indexOf('  routes.users = async (arg) => {', start);
   assert.ok(start >= 0 && end > start, 'board route should exist');
   const board = adminSource.slice(start, end);
   assert.match(board, /api\('\/api\/board'\)/);

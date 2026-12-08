@@ -26,7 +26,7 @@ module.exports = async function seed() {
   // men blir vanliga konton som huvudadministratören kan begränsa.
   const fullPermissions = Object.fromEntries(User.PERMISSION_KEYS.map((key) => [key, true]));
   await User.collection.updateMany(
-    { role: { $exists: false } },
+    { role: { $exists: false }, selfRegistered: { $ne: true } },
     { $set: { role: 'custom', permissions: fullPermissions } }
   );
 

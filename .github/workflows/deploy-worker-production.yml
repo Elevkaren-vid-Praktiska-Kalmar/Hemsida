@@ -110,3 +110,20 @@ jobs:
           npx --yes wrangler@latest deploy \
             --config wrangler.production.jsonc \
             --secrets-file "$RUNNER_TEMP/hemsida-worker-secrets.json"
+
+      - name: Smoke test live account routes
+        run: |
+          set -euo pipefail
+          base=https://praktiskaelevkaren.se
+          curl --retry 4 --retry-all-errors --retry-delay 3 --max-time 25 -fsSL "$base/profil" -o "$RUNNER_TEMP/profile.html"
+          grep -q 'id="profile-content"' "$RUNNER_TEMP/profile.html"
+          curl --max-time 25 -fsSL "$base/login" -o "$RUNNER_TEMP/login.html"
+          grep -q 'id="login-form"' "$RUNNER_TEMP/login.html"
+          curl --max-time 25 -fsSL "$base/js/account-api.js" -o "$RUNNER_TEMP/account-api.js"
+          grep -q 'readAccountResponse' "$RUNNER_TEMP/account-api.js"
+          curl --max-time 25 -fsS "$base/api/health" -o "$RUNNER_TEMP/health.json"
+          node -e "const fs=require('node:fs'); if(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/health.json','utf8').replace(/^\\uFEFF/,'')).ok!==true)process.exit(1)"
+          code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/login-error.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{"email":"ci-smoke-test@example.invalid","password":"invalid-smoke-test-password"}' "$base/api/auth/login")
+          test "$code" = 401
+          node -e "const fs=require('node:fs'); const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/login-error.json','utf8').replace(/^\\uFEFF/,'')); if(d.error!=='E-postadress eller lösenord är felaktigt.')process.exit(1)"
+          echo "Public profile, login assets, database health and login endpoint smoke tests passed."
