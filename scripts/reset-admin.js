@@ -4,6 +4,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const Session = require('../models/Session');
 
 (async () => {
   const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
@@ -14,7 +15,7 @@ const User = require('../models/User');
   }
   await mongoose.connect(process.env.MONGODB_URI);
   const passwordHash = await bcrypt.hash(password, 12);
-  await User.findOneAndUpdate(
+  const user = await User.findOneAndUpdate(
     { email },
     {
       $set: {
@@ -23,10 +24,12 @@ const User = require('../models/User');
         role: 'superadmin',
         permissions: Object.fromEntries(User.PERMISSION_KEYS.map((key) => [key, true])),
       },
+      $inc: {authVersion:1},
       $setOnInsert: { name: process.env.ADMIN_NAME || 'Administratör' },
     },
     { upsert: true, new: true }
   );
+  await Session.deleteMany({userId:user._id});
   console.log(`✔ Inloggning för ${email} är nu återställd.`);
   await mongoose.disconnect();
 })().catch((e) => {

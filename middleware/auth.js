@@ -1,13 +1,20 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Session = require('../models/Session');
+const { isAdmin } = require('../utils/accounts');
 
 async function getUser(req) {
   const token = req.cookies && req.cookies.token;
   if (!token) return null;
   try {
-    const { id } = jwt.verify(token, process.env.JWT_SECRET);
-    // Slås upp i databasen varje gång – borttagna användare förlorar åtkomst direkt.
-    return await User.findById(id).select('-passwordHash');
+    const { id, sid } = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (typeof sid !== 'string' || typeof id !== 'string') return null;
+    const session = await Session.findOne({ sid, userId: id, expiresAt: { $gt: new Date() } });
+    if (!session) return null;
+    const user = await User.findById(id).select('-passwordHash');
+    if (!user || (user.authVersion||0) !== session.version) return null;
+    req.session = session;
+    return user;
   } catch {
     return null;
   }
@@ -57,6 +64,7 @@ exports.authPage = (req, res, next) => {
   getUser(req)
     .then((user) => {
       if (!user) return res.redirect('/login.html');
+      if (!isAdmin(user)) return res.redirect('/profil.html');
       req.user = user;
       res.set('Cache-Control', 'no-store');
       next();

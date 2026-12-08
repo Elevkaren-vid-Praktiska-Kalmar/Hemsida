@@ -30,10 +30,10 @@ module.exports = async function seed() {
     { $set: { role: 'custom', permissions: fullPermissions } }
   );
 
-  // ADMIN_EMAIL utses till huvudadministratör. Om den inte är satt används äldsta kontot.
+  // Never promote a publicly registered account, even if the configured admin is absent.
   const primaryAdmin =
-    (email && (await User.findOne({ email }))) ||
-    (await User.findOne().sort({ createdAt: 1, _id: 1 }));
+    (email && (await User.findOne({ email, selfRegistered: { $ne: true } }))) ||
+    (await User.findOne({ role: 'superadmin', selfRegistered: { $ne: true } }).sort({ createdAt: 1, _id: 1 }));
   if (primaryAdmin) {
     await User.updateOne(
       { _id: primaryAdmin._id },
