@@ -14,7 +14,9 @@
     { key: 'board', label: 'Styrelsen', hint: 'Hantera personer och profilbilder.' },
     { key: 'messages', label: 'Meddelanden', hint: 'Läsa, markera och radera kontaktmeddelanden.' },
     { key: 'settings', label: 'Inställningar', hint: 'Ändra webbplatsens texter, länkar och bilder.' },
-    { key: 'users', label: 'Användare & behörigheter', hint: 'Skapa konton och dela ut de behörigheter du själv har.' },
+    { key: 'users', label: 'Vanliga användare', hint: 'Hantera vanliga webbplatskonton.' },
+    { key: 'admin_manage', label: 'Hantera administratörer', hint: 'Ändra och radera andra adminkonton vars rättigheter du själv har.' },
+    { key: 'admin_create', label: 'Skapa administratörer', hint: 'Skapa separata adminkonton och dela ut egna behörigheter.' },
     { key: 'membership', label: 'Medlemsregistrering', hint: 'Hantera eBas-länken, slå på eller av webbregistreringen och öppna eBas.' },
     { key: 'comments', label: 'Kommentarer', hint: 'Granska, dölj och återställ kommentarer.' },
     { key: 'avatars', label: 'Profilbilder', hint: 'Granska och ta bort olämpliga profilbilder.' },
@@ -341,15 +343,16 @@
   };
 
   routes.users = async (arg) => {
-    const kind = arg === 'admin' && me.role === 'superadmin' ? 'admin' : 'user';
+    const canAdmin=hasPermission('admin_manage'), canCreate=hasPermission('admin_create'), canUsers=hasPermission('users');
+    const kind = (arg==='admin'||!canUsers)&&(canAdmin||canCreate)?'admin':'user';
     const adminTab = kind === 'admin';
-    const users = await api('/api/admin/users?kind='+kind);
+    const users = adminTab&&!canAdmin?[]:await api('/api/admin/users?kind='+kind);
     view.innerHTML = `
       <div class="page-head">
         <div><h1>Användarhantering</h1><p class="muted">Hantera webbplatsens konton, kontaktuppgifter och administratörer.</p></div>
-        ${adminTab ? '<button class="btn btn-primary" id="add">+ Skapa administratör</button>' : ''}
+        ${adminTab && canCreate ? '<button class="btn btn-primary" id="add">+ Skapa administratör</button>' : ''}
       </div>
-      <nav class="account-tabs" aria-label="Kontotyp"><a href="#users/user" class="${!adminTab?'active':''}" ${!adminTab?'aria-current="page"':''}>Vanliga användare</a>${me.role==='superadmin'?'<a href="#users/admin" class="'+(adminTab?'active':'')+'" '+(adminTab?'aria-current="page"':'')+'>Administratörer</a>':''}</nav>
+      <nav class="account-tabs" aria-label="Kontotyp">${canUsers?'<a href="#users/user" class="'+(!adminTab?'active':'')+'">Vanliga användare</a>':''}${canAdmin||canCreate?'<a href="#users/admin" class="'+(adminTab?'active':'')+'" '+(adminTab?'aria-current="page"':'')+'>Administratörer</a>':''}</nav>
       <section class="card users-intro">
         <div class="users-intro-icon">⚿</div>
         <div><strong>${adminTab?'Separata administratörskonton':'Självregistrerade webbplatskonton'}</strong><p class="muted small">${adminTab?'Skapa ett separat konto för den som ska administrera webbplatsen.':'Vanliga användare har ingen administratörsåtkomst och kan inte befordras från denna vy.'}</p></div>
@@ -365,7 +368,7 @@
           <td class="muted small">${fmt(u.createdAt)}</td>
           <td><div class="actions"><button class="btn btn-sm" data-edit>Redigera</button>${hasPermission('analytics')?'<button class="btn btn-sm" data-account-analytics>Statistik</button>':''}${u._id === me.id || u.role === 'superadmin' ? '' : '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>'}</div></td>
         </tr>`).join('')}</tbody></table></div>
-        ${users.length ? '' : '<p class="muted">Det finns inga användare ännu.</p>'}
+        ${adminTab&&!canAdmin?'<p class="muted">Du kan skapa administratörer men saknar behörighet att lista eller hantera befintliga administratörer.</p>':users.length?'':'<p class="muted">Det finns inga användare ännu.</p>'}
       </section>`;
     const open = (u) => {
       const editable = permissionInfo.filter((p) => hasPermission(p.key));
@@ -758,8 +761,9 @@
     const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
     const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', analytics: 'analytics', comments:'comments',avatars:'avatars',sessions:'sessions', settings: 'settings' };
     const permission = required[name];
-    if (permission && !hasPermission(permission)) {
-      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'membership', 'analytics', 'settings', 'users','comments','avatars','sessions'].find((key) => hasPermission(key));
+    const accountAccess=hasPermission('users')||hasPermission('admin_manage')||hasPermission('admin_create');
+    if (permission && !(name==='users'?accountAccess:hasPermission(permission))) {
+      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'membership', 'analytics', 'settings', 'users','comments','avatars','sessions'].find((key) => key==='users'?accountAccess:hasPermission(key));
       if (firstAllowed && location.hash !== '#' + firstAllowed) { location.hash = '#' + firstAllowed; return; }
       view.innerHTML = '<section class="card"><h2>Ingen åtkomst</h2><p class="muted">Ditt konto har ännu inte fått behörighet till något avsnitt. Kontakta huvudadministratören.</p></section>';
       return;
@@ -777,7 +781,7 @@
     me = await api('/api/auth/me');
     if (me.isAdmin !== true) { location.replace('/profil'); throw Error('Ingen administratörsbehörighet.'); }
     $('#me').textContent = me.name || me.email;
-    $$('[data-permission]').forEach((link) => { link.hidden = !hasPermission(link.dataset.permission); });
+    $$('[data-permission]').forEach((link) => { link.hidden = link.dataset.permission==='users'?!(hasPermission('users')||hasPermission('admin_manage')||hasPermission('admin_create')):!hasPermission(link.dataset.permission); });
     document.body.classList.add('ready');
   }
   $('#logout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); location.href = '/login.html'; };
