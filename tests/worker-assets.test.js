@@ -24,7 +24,9 @@ test('staging Worker is named hemsida-staging and serves the built static assets
   assert.equal(preview.main, 'worker.mjs');
   assert.equal(preview.assets.directory, './dist/');
   assert.equal(preview.assets.binding, 'ASSETS');
-  assert.deepEqual(preview.assets.run_worker_first, ['/api', '/api/*']);
+  assert.deepEqual(preview.assets.run_worker_first.slice(0,2), ['/api', '/api/*']);
+  assert.equal(preview.assets.html_handling,'none');
+  for(const path of ['/profil','/login','/admin/','/','/nyheter/*'])assert.ok(preview.assets.run_worker_first.includes(path));
   assert.equal(preview.assets.not_found_handling, '404-page');
   assert.equal(preview.workers_dev, true);
   assert.equal(preview.routes, undefined);
