@@ -327,7 +327,7 @@
         '<div class="actions">' +
           '<button class="icon-btn" data-up ' + (i === 0 ? 'disabled' : '') + ' aria-label="Flytta upp">↑</button>' +
           '<button class="icon-btn" data-down ' + (i === list.length - 1 ? 'disabled' : '') + ' aria-label="Flytta ned">↓</button>' +
-          '<button class="btn btn-sm" data-edit>Redigera</button>' +
+          '<button class="btn btn-sm" data-edit>Redigera</button>${hasPermission('analytics')?'<button class="btn btn-sm" data-account-analytics>Statistik</button>':''}' +
           '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>' +
         '</div></div>'
     ).join('');
@@ -346,11 +346,13 @@
         <div><strong>Du bestämmer åtkomsten</strong><p class="muted small">En användare ser bara de avsnitt som har tilldelats. Rättigheterna kontrolleras även på servern – inte bara i menyn.</p></div>
       </section>
       <section class="card">
-        <div class="users-table-wrap"><table><thead><tr><th>Användare</th><th>Behörigheter</th><th>Skapad</th><th></th></tr></thead><tbody>
+        <div class="account-filter"><div class="field"><label for="user-search">Sök konto</label><input id="user-search" type="search" placeholder="Namn, e-post, telefon eller klass"></div><span class="muted small" id="user-count">${users.length} konton</span></div>
+        <div class="users-table-wrap"><table><thead><tr><th>Användare</th><th>Telefon / klass</th><th>Behörigheter</th><th>Skapad</th><th></th></tr></thead><tbody>
         ${users.map((u) => `<tr data-id="${u._id}">
           <td><strong>${esc(u.name)}</strong> ${u._id === me.id ? '<span class="badge pub">Du</span>' : ''}<div class="muted small">${esc(u.email)}</div>
           ${u.role === 'superadmin' ? '<div class="muted small">Huvudadministratör</div>' : ''}</td>
-          <td><div class="permission-tags">${permissionBadges(u)}</div></td>
+          <td><div>${esc(u.phone||'–')}</div><span class="muted small">${esc(u.schoolClass||'–')}</span></td>
+          <td><div class="permission-tags">${permissionBadges(u)}</div><span class="muted small">${u.selfRegistered?'Självregistrerad':'Skapad av admin'}</span></td>
           <td class="muted small">${fmt(u.createdAt)}</td>
           <td><div class="actions"><button class="btn btn-sm" data-edit>Redigera</button>${u._id === me.id || u.role === 'superadmin' ? '' : '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>'}</div></td>
         </tr>`).join('')}</tbody></table></div>
@@ -371,6 +373,8 @@
       const md = modal(u ? 'Redigera användare' : 'Skapa användare', `
         <form id="uf" novalidate>
           <div class="field"><label>Namn</label><input name="name" maxlength="100" required value="${esc(u?.name || '')}"></div>
+          <div class="row2"><div class="field"><label>Förnamn</label><input name="firstName" maxlength="60" value="${esc(u?.firstName||'')}"></div><div class="field"><label>Efternamn</label><input name="lastName" maxlength="60" value="${esc(u?.lastName||'')}"></div></div>
+          <div class="row2"><div class="field"><label>Telefon</label><input name="phone" type="tel" maxlength="40" value="${esc(u?.phone||'')}"></div><div class="field"><label>Klass</label><input name="schoolClass" maxlength="40" value="${esc(u?.schoolClass||'')}"></div></div>
           <div class="field"><label>E-post (användarnamn)</label><input name="email" type="email" required value="${esc(u?.email || '')}"></div>
           <div class="field"><label>${u ? 'Nytt lösenord' : 'Lösenord'}</label><input name="password" type="password" autocomplete="new-password" ${u ? '' : 'required'}><div class="hint">${u ? 'Lämna tomt för att behålla nuvarande lösenord. ' : ''}Minst 10 tecken.</div></div>
           <div class="field"><label>Åtkomst i adminpanelen</label>${permissionFields}</div>
@@ -381,7 +385,7 @@
         e.preventDefault();
         const b = $('button[type=submit]', f); b.disabled = true;
         try {
-          const d = { name: f.name.value, email: f.email.value };
+          const d = { name: f.name.value, email: f.email.value, firstName:f.firstName.value,lastName:f.lastName.value,phone:f.phone.value,schoolClass:f.schoolClass.value };
           if (f.password.value) d.password = f.password.value;
           const fields = $$('input[name="permission"]', f);
           if (fields.length) {
@@ -395,12 +399,25 @@
       };
     };
     $('#add').onclick = () => open();
+    $('#user-search').oninput = (e) => {
+      const term=e.target.value.trim().toLocaleLowerCase('sv-SE'); let count=0;
+      $('tr[data-id]',view).forEach(tr=>{
+        const u=users.find(x=>x._id===tr.dataset.id);
+        const match=[u?.name,u?.email,u?.phone,u?.schoolClass].some(v=>String(v||'').toLocaleLowerCase('sv-SE').includes(term));
+        tr.hidden=!match;if(match)count++;
+      });
+      $('#user-count').textContent=count+' konton';
+    };
     view.onclick = async (e) => {
       const tr = e.target.closest('tr[data-id]'); if (!tr) return;
       const u = users.find((x) => x._id === tr.dataset.id);
       if (!u) return;
       try {
         if (e.target.closest('[data-edit]')) open(u);
+        if (e.target.closest('[data-account-analytics]')) {
+          const d=await api('/api/admin/users/'+u._id+'/analytics');
+          modal('Kontots frivilliga statistik','<p class="muted">'+(d.enabled?'Insamling aktiverad.':'Insamling avstängd.')+'</p><p>Endast de senaste 30 dagarnas kontostatistik visas. Användaren kan radera den själv.</p><table><thead><tr><th>Datum</th><th>Visningar</th><th>Klick</th><th>Sekunder</th></tr></thead><tbody>'+d.rows.map(row=>'<tr><td>'+esc(row.day)+'</td><td>'+Number(row.pageViews)+'</td><td>'+Number(row.clicks)+'</td><td>'+Number(row.seconds)+'</td></tr>').join('')+'</tbody></table>'+(d.rows.length?'':'<p>Ingen statistik sparad.</p>'),true);
+        }
         if (e.target.closest('[data-del]') && confirm(`Ta bort användaren ${u.email}? Personen förlorar åtkomsten direkt.`)) {
           await api('/api/admin/users/' + u._id, 'DELETE');
           toast('Användaren togs bort.'); routes.users();
@@ -428,7 +445,7 @@
         <p id="analytics-live" class="analytics-live" role="status" aria-live="polite">Ansluter till statistik…</p>
       </section>
       <div id="analytics-content" aria-live="polite"><section class="card"><p class="muted">Hämtar statistik…</p></section></div>
-      <p class="analytics-footnote">Statistiken bygger bara på besökare som har valt ”Tillåt alla”. Antal besökare är uppskattade webbläsare, inte verifierade personer. Längre perioder summerar unika webbläsare per dag. Administrationssidor och inloggningar räknas aldrig med.</p>`;
+      <p class="analytics-footnote">Den här översikten gäller ej inloggade besökare som har valt ”Tillåt alla”. Kontostatistik är separat och kan visas under Användare. Antal besökare är uppskattade webbläsare, inte verifierade personer. Längre perioder summerar unika webbläsare per dag. Administrationssidor och inloggningar räknas aldrig med.</p>`;
     const range = $('#analytics-range');
     const content = $('#analytics-content');
     const live = $('#analytics-live');
@@ -481,7 +498,7 @@
     });
     const reset = $('#analytics-reset');
     if (reset) reset.onclick = () => {
-      const box = modal('Radera all webbplatsstatistik','<p>Tar bort alla dagsvärden och kortlivade analysuppgifter permanent. Ny statistik kan samlas in igen om insamlingen är aktiv.</p><div class="field"><label for="reset-confirm">Skriv RADERA STATISTIK</label><input id="reset-confirm" autocomplete="off"></div><button type="button" class="btn btn-primary" id="reset-now" disabled>Radera permanent</button>');
+      const box = modal('Radera all webbplatsstatistik','<p>Tar bort alla dagsvärden, kortlivade analysuppgifter och kontostatistik permanent. Ny statistik kan samlas in igen om insamlingen är aktiv.</p><div class="field"><label for="reset-confirm">Skriv RADERA STATISTIK</label><input id="reset-confirm" autocomplete="off"></div><button type="button" class="btn btn-primary" id="reset-now" disabled>Radera permanent</button>');
       const input = $('#reset-confirm',box.el), button = $('#reset-now',box.el);
       input.oninput = () => { button.disabled = input.value !== 'RADERA STATISTIK'; };
       button.onclick = guard(button,async () => {
@@ -715,7 +732,8 @@
   }
   async function loadMe() {
     me = await api('/api/auth/me');
-    $('#me').textContent = me.email;
+    if (!me.isAdmin) { location.replace('/profil.html'); throw Error('Ingen administratörsbehörighet.'); }
+    $('#me').textContent = me.name || me.email;
     $$('[data-permission]').forEach((link) => { link.hidden = !hasPermission(link.dataset.permission); });
     document.body.classList.add('ready');
   }

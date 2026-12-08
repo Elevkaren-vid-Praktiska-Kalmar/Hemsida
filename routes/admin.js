@@ -14,6 +14,9 @@ const AnalyticsDaily = require('../models/AnalyticsDaily');
 const AnalyticsRecentEvent = require('../models/AnalyticsRecentEvent');
 const AnalyticsVisitorDay = require('../models/AnalyticsVisitorDay');
 const { withAnalyticsWrite } = require('../utils/analytics-write');
+const Session = require('../models/Session');
+const AccountAnalytics = require('../models/AccountAnalytics');
+const { validPassword, canManage } = require('../utils/accounts');
 const Media = require('../models/Media');
 
 router.use(requireAuth);
@@ -150,8 +153,8 @@ router.delete('/analytics', requirePermission('analytics'), h(async (req, res) =
   if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Endast huvudadministratören kan nollställa statistiken.' });
   if (req.body?.confirmation !== 'RADERA STATISTIK') return res.status(400).json({ error: 'Bekräfta raderingen uttryckligen.' });
   const result = await withAnalyticsWrite(async () => {
-    const [daily, visitors, events] = await Promise.all([AnalyticsDaily.deleteMany({}), AnalyticsVisitorDay.deleteMany({}), AnalyticsRecentEvent.deleteMany({})]);
-    return { daily: daily.deletedCount, visitors: visitors.deletedCount, events: events.deletedCount };
+    const [daily, visitors, events, accounts] = await Promise.all([AnalyticsDaily.deleteMany({}), AnalyticsVisitorDay.deleteMany({}), AnalyticsRecentEvent.deleteMany({}), AccountAnalytics.deleteMany({})]);
+    return { daily: daily.deletedCount, visitors: visitors.deletedCount, events: events.deletedCount, accounts: accounts.deletedCount };
   });
   res.set('Cache-Control', 'no-store');
   res.json({ ok: true, deleted: result });
@@ -297,7 +300,8 @@ const MIN_PW = 10;
 
 router.get('/users', requirePermission('users'), h(async (req, res) => {
   const filter = req.user.role === 'superadmin' ? {} : { role: { $ne: 'superadmin' } };
-  const users = await User.find(filter).sort({ createdAt: 1 }).select('-passwordHash');
+  const users = (await User.find(filter).sort({ createdAt: 1 }).select('_id name firstName lastName email phone schoolClass role permissions createdAt selfRegistered personalAnalytics avatarColor')).filter(u=>canManage(req.user,u));
+  res.set('Cache-Control','no-store');
   res.json(users);
 }));
 
@@ -308,12 +312,13 @@ router.post(
     const email = str(req.body.email, 200).toLowerCase();
     const password = String(req.body.password || '');
     if (!isEmail(email)) return res.status(400).json({ error: 'Ogiltig e-postadress.' });
-    if (password.length < MIN_PW) return res.status(400).json({ error: `Lösenordet måste vara minst ${MIN_PW} tecken.` });
+    if (!validPassword(password)) return res.status(400).json({ error: `Lösenordet måste vara minst ${MIN_PW} tecken.` });
     if (await User.exists({ email })) return res.status(409).json({ error: 'E-postadressen används redan.' });
 
     const u = await User.create({
       email,
       name: str(req.body.name, 100) || 'Administratör',
+      phone: str(req.body.phone,40), schoolClass: str(req.body.schoolClass,40),
       passwordHash: await bcrypt.hash(password, 12),
       role: 'custom',
       permissions: permissionsFor(req.user, req.body.permissions),
@@ -335,20 +340,25 @@ router.put(
   h(async (req, res) => {
     const u = await User.findById(req.params.id);
     if (!u) return notFound(res);
-    if (u.role === 'superadmin' && req.user.role !== 'superadmin') {
-      return res.status(403).json({ error: 'Du kan inte ändra en huvudadministratör.' });
+    if (!canManage(req.user,u)) {
+      return res.status(403).json({ error: 'Du kan inte ändra detta administratörskonto.' });
     }
 
+    let revoke = false;
     if (req.body.email !== undefined) {
       const email = str(req.body.email, 200).toLowerCase();
       if (!isEmail(email)) return res.status(400).json({ error: 'Ogiltig e-postadress.' });
       if (await User.exists({ email, _id: { $ne: u._id } })) return res.status(409).json({ error: 'E-postadressen används redan.' });
+      revoke = email !== u.email;
+      if (email === String(process.env.ADMIN_EMAIL||'').trim().toLowerCase() && u.role !== 'superadmin') return res.status(400).json({error:'Adressen är reserverad.'});
       u.email = email;
     }
     if (req.body.name !== undefined) u.name = str(req.body.name, 100) || 'Administratör';
+    for (const key of ['phone','schoolClass','firstName','lastName']) if (req.body[key] !== undefined) u[key] = str(req.body[key],key.endsWith('Name')?60:40);
     if (req.body.password) {
-      if (String(req.body.password).length < MIN_PW) return res.status(400).json({ error: `Lösenordet måste vara minst ${MIN_PW} tecken.` });
+      if (!validPassword(req.body.password)) return res.status(400).json({ error: `Lösenordet måste vara minst ${MIN_PW} tecken.` });
       u.passwordHash = await bcrypt.hash(String(req.body.password), 12);
+      revoke = true;
     }
 
     if (req.body.permissions !== undefined && u.role !== 'superadmin') {
@@ -358,7 +368,9 @@ router.put(
       u.permissions = permissionsFor(req.user, req.body.permissions, u.permissions);
     }
     // Rollen superadmin kan inte tilldelas via API:t. Den utses endast vid installation/migrering.
+    if (revoke) u.$inc('authVersion',1);
     await u.save();
+    if (revoke) await Session.deleteMany({userId:u._id});
     res.json({
       _id: u._id,
       email: u.email,
@@ -378,11 +390,23 @@ router.delete(
     const u = await User.findById(req.params.id);
     if (!u) return notFound(res);
     if (u.role === 'superadmin') return res.status(400).json({ error: 'En huvudadministratör kan inte tas bort här.' });
-    await User.findByIdAndDelete(req.params.id);
+    if (!canManage(req.user,u)) return res.status(403).json({error:'Du kan inte ta bort detta konto.'});
+    await withAnalyticsWrite(async()=>{
+      await User.findByIdAndDelete(req.params.id);
+      await Session.deleteMany({userId:u._id});
+      await AccountAnalytics.deleteMany({userId:u._id});
+    });
     res.json({ ok: true });
   })
 );
 
+router.get('/users/:id/analytics',requirePermission('users'),requirePermission('analytics'),h(async(req,res)=>{
+  const u=await User.findById(req.params.id);
+  if(!u||!canManage(req.user,u))return notFound(res);
+  res.set('Cache-Control','no-store');
+  const rows=await AccountAnalytics.find({userId:u._id,expiresAt:{$gt:new Date()}}).select('-_id day pageViews clicks seconds').sort({day:-1}).lean();
+  res.json({enabled:u.personalAnalytics===true,rows});
+}));
 /* ---------- Inställningar ---------- */
 router.get(
   '/membership',
