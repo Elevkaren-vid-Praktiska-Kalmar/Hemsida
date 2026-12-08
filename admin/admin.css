@@ -278,3 +278,5 @@ html[data-theme="dark"] .mobile-bar{background:#1a2233;color:#f0f2f8}
 @media(prefers-reduced-motion:reduce){.theme-option,.theme-option svg{transition:none;animation:none}}
 
 .side-foot [data-theme-mount]{padding:4px 0 10px}
+
+.cms-gallery-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.cms-gallery-card{margin:0;display:grid;gap:12px;align-content:start}.cms-gallery-card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:var(--cms-raised)}.cms-gallery-card h2{font-size:1.1rem;overflow-wrap:anywhere;margin:0}.cms-gallery-card p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--muted);font-size:.85rem}.cms-gallery-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.cms-gallery-preview{display:grid;place-items:center;min-height:110px;border:1px dashed var(--line);border-radius:12px;background:var(--cms-raised);color:var(--muted);overflow:hidden}.cms-gallery-preview img{max-width:100%;max-height:240px;object-fit:contain}.cms-gallery-card .actions{margin-top:5px}

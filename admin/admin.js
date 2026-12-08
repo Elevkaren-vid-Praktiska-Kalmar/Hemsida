@@ -10,6 +10,7 @@
   let analyticsRefreshTimer = null;
   const permissionInfo = [
     { key: 'dashboard', label: 'Översikt', hint: 'Se statistik och snabböversikt.' },
+    { key: 'gallery', label: 'Galleri', hint: 'Ladda upp, publicera, redigera och avpublicera bilder.' },
     { key: 'posts', label: 'Nyheter', hint: 'Skapa, ändra, publicera och radera nyheter.' },
     { key: 'board', label: 'Styrelsen', hint: 'Hantera personer och profilbilder.' },
     { key: 'messages', label: 'Meddelanden', hint: 'Läsa, markera och radera kontaktmeddelanden.' },
@@ -752,6 +753,25 @@
     view.innerHTML=`<div class="page-head"><div><h1>Inloggade sessioner</h1><p class="muted">Hantera aktiva sessioner för konton du har rätt att hantera. Inga IP-adresser eller sessionstokens visas.</p></div><div class="inbox-count">${d.total} aktiva</div></div><section class="card"><div class="users-table-wrap"><table><thead><tr><th>Användare</th><th>Enhet</th><th>Inloggad</th><th>Upphör</th><th></th></tr></thead><tbody>${d.items.map(s=>`<tr><td><strong>${esc(s.name)}</strong></td><td>${esc(s.device)}</td><td>${fmt(s.createdAt)}</td><td>${fmt(s.expiresAt)}</td><td><button class="btn btn-sm btn-danger" data-session="${esc(s.id)}">Logga ut enheten</button></td></tr>`).join('')}</tbody></table></div>${d.items.length?'':'<p class="muted">Inga aktiva sessioner.</p>'}</section>${pageLinks('sessions',d)}`;
     view.onclick=async e=>{const btn=e.target.closest('[data-session]');if(!btn||!confirm('Avsluta den här sessionen? Användaren behöver logga in igen.'))return;btn.disabled=true;try{await api('/api/admin/sessions/'+btn.dataset.session,'DELETE');toast('Sessionen avslutades.');await routes.sessions(arg);}catch(error){toast(error.message,true);btn.disabled=false;}};
   };
+  routes.gallery=async arg=>{
+    const [filter,page]=String(arg||'all:1').split(':');
+    const d=await api('/api/admin/gallery?page='+(Number(page)||1)+(filter==='draft'||filter==='published'?'&status='+filter:''));
+    view.innerHTML=`<div class="page-head"><div><h1>Galleri</h1><p class="muted">Dela minnen från elevkårens aktiviteter. Hantera bilder, titlar och beskrivningar.</p></div><div class="actions"><a href="/galleri" target="_blank" rel="noopener" class="btn">Visa galleriet ↗</a><button type="button" id="gallery-add" class="btn btn-primary">+ Ny bild</button></div></div><nav class="account-tabs">${[['all','Alla'],['published','Publicerade'],['draft','Utkast']].map(([k,l])=>`<a href="#gallery/${k}:1" class="${filter===k?'active':''}">${l}</a>`).join('')}</nav><p class="muted">${d.total} bilder</p><div class="cms-gallery-grid">${d.items.map(item=>`<article class="card cms-gallery-card"><img src="${esc(item.imageUrl)}" alt="${esc(item.alt)}" loading="lazy"><div class="cms-gallery-top"><span class="badge ${item.status==='published'?'pub':'draft'}">${item.status==='published'?'Publicerad':'Utkast'}</span></div><h2>${esc(item.title)}</h2><p>${esc(item.description)}</p><div class="actions"><button type="button" class="btn btn-sm" data-gallery-edit="${esc(item.id)}">Redigera</button><button type="button" class="btn btn-sm btn-danger" data-gallery-delete="${esc(item.id)}">Ta bort</button></div></article>`).join('')||'<section class="card muted">Inga bilder ännu. Lägg till den första!</section>'}</div>${pageLinks('gallery',d,filter)}`;
+    const open=item=>{
+      const md=modal(item?'Redigera bild':'Ny galleribild',`<form id="gallery-form"><div class="field"><label for="gallery-title">Titel</label><input id="gallery-title" name="title" required maxlength="120" value="${esc(item?.title||'')}"></div><div class="field"><label for="gallery-description">Beskrivning</label><textarea id="gallery-description" name="description" rows="4" maxlength="1500">${esc(item?.description||'')}</textarea></div><div class="field"><label for="gallery-alt">Alternativtext (beskriv motivet)</label><input id="gallery-alt" name="alt" required maxlength="200" value="${esc(item?.alt||'')}"></div><div class="field"><label for="gallery-file">Bildfil · JPG, PNG eller WEBP</label><input id="gallery-file" type="file" accept="image/jpeg,image/png,image/webp" ${item?'':'required'}><div class="hint">Bilden komprimeras automatiskt och metadata tas bort.</div><div class="cms-gallery-preview" id="gallery-preview">${item?'<img src="'+esc(item.imageUrl)+'" alt="">':'Välj en bild'}</div></div><div class="field"><label for="gallery-status">Status</label><select id="gallery-status" name="status"><option value="draft" ${item?.status!=='published'?'selected':''}>Utkast</option><option value="published" ${item?.status==='published'?'selected':''}>Publicerad</option></select></div><label class="permission-choice"><input type="checkbox" name="confirmRights"><span>Jag har rätt att publicera bilden och har kontrollerat att personer på bilden får visas offentligt.</span></label><div class="actions"><button class="btn btn-primary" type="submit">Spara bild</button></div></form>`,true);
+      const form=$('#gallery-form',md.el),file=$('#gallery-file',md.el),preview=$('#gallery-preview',md.el),submit=$('button[type=submit]',form);let image,processing=false;
+      file.onchange=async()=>{image=undefined;const selected=file.files[0];if(!selected)return;processing=true;submit.disabled=true;file.disabled=true;
+        try{if(!['image/jpeg','image/png','image/webp'].includes(selected.type)||selected.size>15*1024*1024)throw Error('Välj en JPG, PNG eller WEBP på högst 15 MB.');
+          const bmp=await createImageBitmap(selected);try{const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);
+          for(const q of [.85,.7,.55,.4]){image=c.toDataURL('image/jpeg',q);if(image.length<=800023)break;}if(!image||image.length>800023)throw Error('Bilden är för stor efter komprimering. Välj en mindre bild.');
+          preview.replaceChildren();const img=document.createElement('img');img.src=image;img.alt='Förhandsvisning';preview.append(img);
+          }finally{bmp.close();}
+        }catch(e){image=undefined;file.value='';toast(e.message,true);}finally{processing=false;submit.disabled=false;file.disabled=false;}};
+      form.onsubmit=guard(submit,async e=>{e.preventDefault();if(processing||(!item&&!image))throw Error('Välj en bild först.');const data={title:form.elements.title.value,description:form.elements.description.value,alt:form.elements.alt.value,status:form.elements.status.value,confirmRights:form.elements.confirmRights.checked};if(image)data.image=image;if(data.status==='published'&&!data.confirmRights)throw Error('Bekräfta att bilden får publiceras.');await api('/api/admin/gallery'+(item?'/'+item.id:''),item?'PUT':'POST',data);md.close();toast('Bilden sparades.');await routes.gallery(arg);});
+    };
+    $('#gallery-add').onclick=()=>open();
+    view.onclick=async e=>{const edit=e.target.closest('[data-gallery-edit]'),del=e.target.closest('[data-gallery-delete]');if(edit)open(d.items.find(i=>i.id===edit.dataset.galleryEdit));if(del&&confirm('Ta bort bilden permanent från galleriet?')){del.disabled=true;try{await api('/api/admin/gallery/'+del.dataset.galleryDelete,'DELETE');toast('Bilden togs bort.');await routes.gallery(arg);}catch(error){toast(error.message,true);del.disabled=false;}}};
+  };
   /* ---------- Router ---------- */
   async function badgeUpdate() {
     try { const s = await api('/api/admin/stats'); const b = $('#badge'); b.hidden = !s.unread; b.textContent = s.unread; } catch {}
@@ -759,11 +779,11 @@
   async function router() {
     if (analyticsRefreshTimer) { clearInterval(analyticsRefreshTimer); analyticsRefreshTimer = null; }
     const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
-    const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', analytics: 'analytics', comments:'comments',avatars:'avatars',sessions:'sessions', settings: 'settings' };
+    const required = { dashboard: 'dashboard', posts: 'posts', gallery:'gallery', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', analytics: 'analytics', comments:'comments',avatars:'avatars',sessions:'sessions', settings: 'settings' };
     const permission = required[name];
     const accountAccess=hasPermission('users')||hasPermission('admin_manage')||hasPermission('admin_create');
     if (permission && !(name==='users'?accountAccess:hasPermission(permission))) {
-      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'membership', 'analytics', 'settings', 'users','comments','avatars','sessions'].find((key) => key==='users'?accountAccess:hasPermission(key));
+      const firstAllowed = ['dashboard', 'posts', 'gallery', 'board', 'messages', 'membership', 'analytics', 'settings', 'users','comments','avatars','sessions'].find((key) => key==='users'?accountAccess:hasPermission(key));
       if (firstAllowed && location.hash !== '#' + firstAllowed) { location.hash = '#' + firstAllowed; return; }
       view.innerHTML = '<section class="card"><h2>Ingen åtkomst</h2><p class="muted">Ditt konto har ännu inte fått behörighet till något avsnitt. Kontakta huvudadministratören.</p></section>';
       return;
