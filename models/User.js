@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const PERMISSION_KEYS = Object.freeze([
   'dashboard',
   'posts',
+  'gallery',
   'board',
   'messages',
   'settings',
