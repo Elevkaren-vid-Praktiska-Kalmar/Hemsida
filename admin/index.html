@@ -7,7 +7,7 @@
 <title>Adminpanel – Elevkåren</title>
 <link rel="icon" type="image/png" href="/images/logo-64.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap">
-<script src="/js/theme.js"></script><link rel="stylesheet" href="/admin/admin.css?v=6">
+<script src="/js/theme.js?v=8"></script><link rel="stylesheet" href="/admin/admin.css?v=8">
 </head>
 <body>
 <div class="shell">
@@ -16,6 +16,7 @@
     <nav>
       <a href="#dashboard" data-nav="dashboard" data-permission="dashboard">▦ <span>Översikt</span></a>
       <a href="#posts" data-nav="posts" data-permission="posts">✎ <span>Nyheter</span></a>
+      <a href="#gallery" data-nav="gallery" data-permission="gallery">▧ <span>Galleri</span></a>
       <a href="#board" data-nav="board" data-permission="board">☺ <span>Styrelsehantering</span></a>
       <a href="#messages" data-nav="messages" data-permission="messages">✉ <span>Meddelanden</span><em id="badge" hidden></em></a>
       <a href="#membership" data-nav="membership" data-permission="membership">♧ <span>Medlemsregistrering</span></a>
@@ -26,7 +27,7 @@
       <a href="#sessions" data-nav="sessions" data-permission="sessions">▣ <span>Inloggade sessioner</span></a>
       <a href="#settings" data-nav="settings" data-permission="settings">⚙ <span>Inställningar</span></a>
     </nav>
-    <div class="side-foot"><label class="theme-control"><span>Utseende</span><select data-theme-select aria-label="Adminpanelens utseende"><option value="system">System</option><option value="light">Ljust</option><option value="dark">Mörkt</option></select></label>
+    <div class="side-foot"><div data-theme-mount></div>
       <a href="/profil">◉ Min profil</a>
       <a href="/" target="_blank" rel="noopener">↗ Visa webbplatsen</a>
       <div class="me" id="me"></div>
@@ -38,6 +39,6 @@
 </div>
 <div id="modal-root"></div>
 <div id="toast" aria-live="polite"></div>
-<script src="/admin/admin.js?v=5" defer></script>
+<script src="/admin/admin.js?v=8" defer></script>
 </body>
 </html>

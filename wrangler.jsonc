@@ -44,7 +44,9 @@
       "/integritet/",
       "/villkor",
       "/villkor/",
-      "/404"
+      "/404",
+      "/galleri",
+      "/galleri/"
     ],
     "not_found_handling": "404-page",
     "html_handling": "none"
