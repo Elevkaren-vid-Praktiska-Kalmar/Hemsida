@@ -25,6 +25,7 @@ const schema = new mongoose.Schema(
     schoolClass: { type: String, default: '', maxlength: 40 },
     selfRegistered: { type: Boolean, default: false },
     personalAnalytics: { type: Boolean, default: false },
+    analyticsConsentAt: {type: Date, default: null},
     authVersion: { type: Number, default: 0 },
     avatarColor: { type: String, enum: ['navy','wine','forest','violet'], default: 'navy' },
     passwordHash: { type: String, required: true },

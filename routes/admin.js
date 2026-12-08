@@ -318,7 +318,7 @@ router.post(
     const u = await User.create({
       email,
       name: str(req.body.name, 100) || 'Administratör',
-      phone: str(req.body.phone,40), schoolClass: str(req.body.schoolClass,40),
+      firstName:str(req.body.firstName,60),lastName:str(req.body.lastName,60),phone: str(req.body.phone,40), schoolClass: str(req.body.schoolClass,40),
       passwordHash: await bcrypt.hash(password, 12),
       role: 'custom',
       permissions: permissionsFor(req.user, req.body.permissions),

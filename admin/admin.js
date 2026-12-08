@@ -327,7 +327,7 @@
         '<div class="actions">' +
           '<button class="icon-btn" data-up ' + (i === 0 ? 'disabled' : '') + ' aria-label="Flytta upp">↑</button>' +
           '<button class="icon-btn" data-down ' + (i === list.length - 1 ? 'disabled' : '') + ' aria-label="Flytta ned">↓</button>' +
-          '<button class="btn btn-sm" data-edit>Redigera</button>${hasPermission('analytics')?'<button class="btn btn-sm" data-account-analytics>Statistik</button>':''}' +
+          '<button class="btn btn-sm" data-edit>Redigera</button>' +
           '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>' +
         '</div></div>'
     ).join('');
@@ -354,7 +354,7 @@
           <td><div>${esc(u.phone||'–')}</div><span class="muted small">${esc(u.schoolClass||'–')}</span></td>
           <td><div class="permission-tags">${permissionBadges(u)}</div><span class="muted small">${u.selfRegistered?'Självregistrerad':'Skapad av admin'}</span></td>
           <td class="muted small">${fmt(u.createdAt)}</td>
-          <td><div class="actions"><button class="btn btn-sm" data-edit>Redigera</button>${u._id === me.id || u.role === 'superadmin' ? '' : '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>'}</div></td>
+          <td><div class="actions"><button class="btn btn-sm" data-edit>Redigera</button>${hasPermission('analytics')?'<button class="btn btn-sm" data-account-analytics>Statistik</button>':''}${u._id === me.id || u.role === 'superadmin' ? '' : '<button class="btn btn-sm btn-danger" data-del>Ta bort</button>'}</div></td>
         </tr>`).join('')}</tbody></table></div>
         ${users.length ? '' : '<p class="muted">Det finns inga användare ännu.</p>'}
       </section>`;
@@ -368,7 +368,7 @@
                 <input type="checkbox" name="permission" value="${p.key}" ${u?.permissions?.[p.key] ? 'checked' : ''}>
                 <span><strong>${esc(p.label)}</strong><small>${esc(p.hint)}</small></span>
               </label>`).join('')}</div>
-            <p class="hint">Du kan bara dela ut de behörigheter du själv har. Markera inga rutor om kontot bara ska skapas utan åtkomst.</p>`)
+            <p class="hint">Du kan bara dela ut de behörigheter du själv har. Markera inga rutor om kontot bara ska skapas utan åtkomst. Kontrollera alltid identiteten separat innan du ger ett självregistrerat konto administrativa rättigheter.</p>`)
         : '<div class="permission-note">Huvudadministratören har alltid full behörighet. Den rollen kan inte delas ut från den här vyn.</div>';
       const md = modal(u ? 'Redigera användare' : 'Skapa användare', `
         <form id="uf" novalidate>

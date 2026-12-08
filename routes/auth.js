@@ -85,13 +85,13 @@ router.get('/analytics',requireAuth,h(async(req,res)=>{
 }));
 router.put('/analytics',requireAuth,h(async(req,res)=>{
   if(typeof req.body.enabled!=='boolean')return res.status(400).json({error:'Ogiltigt val.'});
-  await withAnalyticsWrite(()=>User.updateOne({_id:req.user._id},{$set:{personalAnalytics:req.body.enabled}}));
+  await withAnalyticsWrite(()=>User.updateOne({_id:req.user._id},{$set:{personalAnalytics:req.body.enabled,analyticsConsentAt:req.body.enabled?new Date():null}}));
   res.json({ok:true});
 }));
 router.delete('/analytics',requireAuth,h(async(req,res)=>{
   if(req.body?.confirmation!=='RADERA MIN STATISTIK')return res.status(400).json({error:'Bekräfta raderingen.'});
   await withAnalyticsWrite(async()=>{
-    await User.updateOne({_id:req.user._id},{$set:{personalAnalytics:false}});
+    await User.updateOne({_id:req.user._id},{$set:{personalAnalytics:false,analyticsConsentAt:null}});
     await AccountAnalytics.deleteMany({userId:req.user._id});
   });res.json({ok:true});
 }));
