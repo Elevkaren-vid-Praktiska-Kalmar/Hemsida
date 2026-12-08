@@ -16,6 +16,9 @@
     { key: 'settings', label: 'Inställningar', hint: 'Ändra webbplatsens texter, länkar och bilder.' },
     { key: 'users', label: 'Användare & behörigheter', hint: 'Skapa konton och dela ut de behörigheter du själv har.' },
     { key: 'membership', label: 'Medlemsregistrering', hint: 'Hantera eBas-länken, slå på eller av webbregistreringen och öppna eBas.' },
+    { key: 'comments', label: 'Kommentarer', hint: 'Granska, dölj och återställ kommentarer.' },
+    { key: 'avatars', label: 'Profilbilder', hint: 'Granska och ta bort olämpliga profilbilder.' },
+    { key: 'sessions', label: 'Sessioner', hint: 'Granska och avsluta sessioner för hanterbara konton.' },
     { key: 'analytics', label: 'Webbplatsstatistik', hint: 'Se samlad statistik över besök, mest klickade länkar och ungefärlig besökstid.' },
   ];
   const hasPermission = (key) => me?.role === 'superadmin' || me?.permissions?.[key] === true;
@@ -619,13 +622,18 @@
     };
   };
 
-  routes.messages = async () => {
-    const msgs = await api('/api/admin/messages');
+  routes.messages = async (arg) => {
+    const [folder,pageArg]=String(arg||'inbox:1').split(':');
+    const trash=folder==='trash', page=Math.max(1,Number(pageArg)||1);
+    const data=await api('/api/admin/messages?folder='+(trash?'trash':'inbox')+'&page='+page);
+    const msgs=data.items;
     const statusLabels = { new: 'Nytt', in_progress: 'Pågår', answered: 'Besvarat', closed: 'Avslutat' };
     const priorityLabels = { normal: 'Normal', high: 'Hög', urgent: 'Akut' };
     const categoryLabels = { general: 'Allmänt', membership: 'Medlemskap', privacy: 'Integritet', technical: 'Teknik', other: 'Övrigt' };
     const statusCounts = msgs.reduce((acc, item) => { acc[item.status || (item.read ? 'in_progress' : 'new')] = (acc[item.status || (item.read ? 'in_progress' : 'new')] || 0) + 1; return acc; }, {});
-    view.innerHTML = `<div class="page-head"><div><h1>Inkorg</h1><p class="muted">Kontaktformulär och begäranden om personuppgifter – öppna ett mejl för att läsa och hantera det.</p></div><div class="inbox-count">${msgs.length} meddelanden · ${statusCounts.new || 0} nya</div></div>
+    view.innerHTML = `<div class="page-head"><div><h1>${trash?'Papperskorg':'Inkorg'}</h1><p class="muted">${trash?'Meddelanden kan återställas innan de automatiskt gallras efter två månader.':'Kontaktformulär och integritetsbegäranden – läs, besvara och organisera dina ärenden.'}</p></div><div class="inbox-count">${data.total} meddelanden</div></div>
+      <nav class="account-tabs" aria-label="Meddelandemappar"><a href="#messages/inbox:1" class="${trash?'':'active'}">Inkorg · ${data.inboxCount}</a><a href="#messages/trash:1" class="${trash?'active':''}">Papperskorg · ${data.trashCount}</a></nav>
+      ${trash?'<div class="card trash-info"><strong>Automatisk gallring</strong><p class="muted">Meddelanden sparas här i två kalendermånader. Du kan återställa dem, men inte tömma papperskorgen manuellt. Utgångna meddelanden tas bort automatiskt av databasen.</p></div>':''}
       <div class="inbox-toolbar"><label for="inbox-filter">Visa</label><select id="inbox-filter"><option value="all">Alla meddelanden</option><option value="new">Nya</option><option value="in_progress">Pågående</option><option value="answered">Besvarade</option><option value="closed">Avslutade</option><option value="privacy">Integritetsbegäranden</option><option value="urgent">Akuta</option></select></div>
       <section class="inbox-list" id="inbox-list">${msgs.length ? msgs.map((m) => {
         const status = m.status || (m.read ? 'in_progress' : 'new');
@@ -633,10 +641,11 @@
         const category = m.category || 'general';
         return `<button type="button" class="inbox-item ${m.read ? '' : 'is-unread'} ${priority === 'urgent' ? 'is-urgent' : ''}" data-open-message="${esc(m._id)}" data-status="${status}" data-category="${category}" data-priority="${priority}">
           <span class="inbox-item__avatar" aria-hidden="true">${category === 'privacy' ? '◈' : esc((m.name || '?').trim().charAt(0).toUpperCase())}</span>
-          <span class="inbox-item__main"><span class="inbox-item__line"><strong>${esc(m.name)}</strong><time>${fmt(m.createdAt)}</time></span><span class="inbox-item__subject">${esc(m.subject || 'Inget ämne')}</span><span class="inbox-item__preview">${esc(m.message)}</span><span class="inbox-item__tags"><span class="inbox-tag status-${status}">${statusLabels[status] || 'Nytt'}</span><span class="inbox-tag">${categoryLabels[category] || 'Allmänt'}</span><span class="inbox-tag priority-${priority}">${priorityLabels[priority] || 'Normal'}</span></span></span>
+          <span class="inbox-item__main"><span class="inbox-item__line"><strong>${esc(m.name)}</strong><time>${trash?'Gallras '+fmt(m.purgeAt):fmt(m.createdAt)}</time></span><span class="inbox-item__subject">${esc(m.subject || 'Inget ämne')}</span><span class="inbox-item__preview">${esc(m.message)}</span><span class="inbox-item__tags"><span class="inbox-tag status-${status}">${statusLabels[status] || 'Nytt'}</span><span class="inbox-tag">${categoryLabels[category] || 'Allmänt'}</span><span class="inbox-tag priority-${priority}">${priorityLabels[priority] || 'Normal'}</span></span></span>
           <span class="inbox-item__chevron" aria-hidden="true">›</span>
         </button>`;
-      }).join('') : '<div class="card"><p class="muted">Inkorgen är tom. Nya meddelanden dyker upp här.</p></div>'}</section>`;
+      }).join('') : '<div class="card"><p class="muted">'+(trash?'Papperskorgen är tom.':'Inkorgen är tom. Nya meddelanden dyker upp här.')+'</p></div>'}</section>
+      <div class="cms-pagination">${data.page>1?'<a class="btn" href="#messages/'+(trash?'trash':'inbox')+':'+(data.page-1)+'">← Föregående</a>':''}<span>Sida ${data.page} av ${data.pages}</span>${data.page<data.pages?'<a class="btn" href="#messages/'+(trash?'trash':'inbox')+':'+(data.page+1)+'">Nästa →</a>':''}</div>`;
     const filter = $('#inbox-filter');
     filter.addEventListener('change', () => {
       $$('.inbox-item', view).forEach((item) => {
@@ -649,6 +658,11 @@
       if (!item) return;
       const message = msgs.find((entry) => entry._id === item.dataset.openMessage);
       if (!message) return;
+      if(trash){
+        const md=modal('Meddelande i papperskorgen',`<div class="email-view"><div class="email-view__subject">${esc(message.subject||'Inget ämne')}</div><p>Från: ${esc(message.name)} · ${esc(message.email)}</p><p class="muted">Flyttat: ${fmt(message.trashedAt)} · Gallras: ${fmt(message.purgeAt)}</p><div class="email-view__body">${esc(message.message)}</div></div><div class="actions"><button type="button" class="btn btn-primary" id="restore-message">Återställ till inkorgen</button></div>`,true);
+        $('#restore-message',md.el).onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;try{await api('/api/admin/messages/'+message._id+'/restore','POST',{});md.close();toast('Meddelandet återställdes.');await routes.messages(arg);}catch(error){toast(error.message,true);btn.disabled=false;}};
+        return;
+      }
       const currentStatus = message.status || (message.read ? 'in_progress' : 'new');
       const isPrivacyAccess = message.category === 'privacy' && message.requestType === 'access';
       const box = modal(message.category === 'privacy' ? 'Begäran om personuppgifter' : 'Meddelande', `
@@ -662,7 +676,7 @@
           <div class="field"><label for="msg-priority">Prioritet</label><select id="msg-priority"><option value="normal" ${(message.priority || 'normal') === 'normal' ? 'selected' : ''}>Normal</option><option value="high" ${message.priority === 'high' ? 'selected' : ''}>Hög</option><option value="urgent" ${message.priority === 'urgent' ? 'selected' : ''}>Akut</option></select></div>
           <div class="field"><label for="msg-category">Kategori</label><select id="msg-category"><option value="general" ${(message.category || 'general') === 'general' ? 'selected' : ''}>Allmänt</option><option value="membership" ${message.category === 'membership' ? 'selected' : ''}>Medlemskap</option><option value="privacy" ${message.category === 'privacy' ? 'selected' : ''}>Integritet</option><option value="technical" ${message.category === 'technical' ? 'selected' : ''}>Teknik</option><option value="other" ${message.category === 'other' ? 'selected' : ''}>Övrigt</option></select></div>
           ${isPrivacyAccess ? `<label class="verify-check"><input id="msg-identity-verified" type="checkbox" ${message.identityVerified ? 'checked' : ''}> Jag har kontrollerat personens identitet separat och säkert</label><p class="muted small">Skapa inte ett registerutdrag förrän identiteten är kontrollerad. Kortlivad webbläsarstatistik hämtas av besökaren själv på integritetssidan. Medlemsuppgifter hanteras i eBas.</p>` : ''}
-          <div class="actions inbox-actions"><a class="btn btn-sm" href="mailto:${esc(message.email)}?subject=${encodeURIComponent('Re: ' + (message.subject || 'Ditt meddelande'))}">Svara via e-post</a><button type="button" class="btn btn-sm btn-primary" id="save-message">Spara ändringar</button>${isPrivacyAccess ? '<button type="button" class="btn btn-sm" id="export-message" ' + (message.identityVerified ? '' : 'disabled') + '>Skapa registerutdrag</button>' : ''}</div>
+          <div class="actions inbox-actions"><a class="btn btn-sm" href="mailto:${esc(message.email)}?subject=${encodeURIComponent('Re: ' + (message.subject || 'Ditt meddelande'))}">Svara via e-post</a><button type="button" class="btn btn-sm btn-primary" id="save-message">Spara ändringar</button><button type="button" class="btn btn-sm btn-danger" id="trash-message">Flytta till papperskorg</button>${isPrivacyAccess ? '<button type="button" class="btn btn-sm" id="export-message" ' + (message.identityVerified ? '' : 'disabled') + '>Skapa registerutdrag</button>' : ''}</div>
         </div>`, true);
       try {
         if (!message.read) {
@@ -671,6 +685,7 @@
           badgeUpdate();
         }
       } catch (error) { toast(error.message, true); }
+      $('#trash-message',box.el).onclick=async e=>{if(!confirm('Flytta meddelandet till papperskorgen? Det gallras automatiskt efter två månader.'))return;const btn=e.currentTarget;btn.disabled=true;try{await api('/api/admin/messages/'+message._id,'DELETE');box.close();toast('Meddelandet flyttades till papperskorgen.');await routes.messages(arg);badgeUpdate();}catch(error){toast(error.message,true);btn.disabled=false;}};
       const verified = $('#msg-identity-verified', box.el);
       verified?.addEventListener('change', () => { const exportButton = $('#export-message', box.el); if (exportButton) exportButton.disabled = !verified.checked; });
       $('#save-message', box.el).addEventListener('click', async (saveEvent) => {
@@ -686,7 +701,7 @@
           await api('/api/admin/messages/' + message._id, 'PATCH', update);
           toast('Mejlet har uppdaterats.');
           box.close();
-          await routes.messages();
+          await routes.messages(arg);
         } catch (error) { toast(error.message, true); button.disabled = false; }
       });
       $('#export-message', box.el)?.addEventListener('click', async (exportEvent) => {
@@ -712,6 +727,27 @@
     };
   };
 
+  function pageLinks(name,d,filter=''){
+    const prefix='#'+name+'/'+(filter?filter+':':'');
+    return '<div class="cms-pagination">'+(d.page>1?'<a class="btn" href="'+prefix+(d.page-1)+'">← Föregående</a>':'')+'<span>Sida '+d.page+' av '+d.pages+'</span>'+(d.page<d.pages?'<a class="btn" href="'+prefix+(d.page+1)+'">Nästa →</a>':'')+'</div>';
+  }
+  const avatarMarkup=(url,name)=> /^\/api\/avatars\/[a-f0-9]{32}$/.test(url||'')?'<img class="cms-avatar" src="'+esc(url)+'" alt="">':'<span class="cms-avatar initials">'+esc((name||'?').slice(0,1))+'</span>';
+  routes.comments=async arg=>{
+    const [filter,page]=String(arg||'all:1').split(':');
+    const d=await api('/api/admin/comments?page='+(Number(page)||1)+(filter==='hidden'?'&hidden=true':filter==='visible'?'&hidden=false':''));
+    view.innerHTML=`<div class="page-head"><div><h1>Kommentarer</h1><p class="muted">Moderera nyhetsdiskussioner utan att permanent radera andra användares kommentarer.</p></div><div class="inbox-count">${d.total} kommentarer</div></div><nav class="account-tabs"><a class="${filter==='all'?'active':''}" href="#comments/all:1">Alla</a><a class="${filter==='visible'?'active':''}" href="#comments/visible:1">Synliga</a><a class="${filter==='hidden'?'active':''}" href="#comments/hidden:1">Dolda</a></nav><section class="card moderation-list">${d.items.map(c=>`<article class="moderation-row"><div class="moderation-person">${avatarMarkup(c.avatarUrl,c.author)}<div><strong>${esc(c.author)}</strong><small>${esc(c.schoolClass||'Ingen klass')} · ${fmt(c.createdAt)}</small></div><span class="badge ${c.hidden?'draft':'pub'}">${c.hidden?'Dold':'Synlig'}</span></div><small class="muted">Nyhet: ${esc(c.article)}</small><p class="moderation-text">${esc(c.body)}</p><div class="actions"><button class="btn btn-sm ${c.hidden?'':'btn-danger'}" data-comment="${esc(c.id)}" data-hidden="${!c.hidden}">${c.hidden?'Återställ kommentar':'Dölj kommentar'}</button></div></article>`).join('')||'<p class="muted">Inga kommentarer här ännu.</p>'}</section>${pageLinks('comments',d,filter)}`;
+    view.onclick=async e=>{const btn=e.target.closest('[data-comment]');if(!btn)return;btn.disabled=true;try{await api('/api/admin/comments/'+btn.dataset.comment,'PATCH',{hidden:btn.dataset.hidden==='true'});toast('Kommentaren uppdaterades.');await routes.comments(arg);}catch(error){toast(error.message,true);btn.disabled=false;}};
+  };
+  routes.avatars=async arg=>{
+    const d=await api('/api/admin/avatars?page='+(Number(arg)||1));
+    view.innerHTML=`<div class="page-head"><div><h1>Profilbilder</h1><p class="muted">Granska uppladdade bilder och ta bort olämpliga profilbilder. Användaren får då en standardavatar.</p></div><div class="inbox-count">${d.total} bilder</div></div><div class="avatar-gallery">${d.items.map(u=>`<article class="card avatar-card">${avatarMarkup(u.avatarUrl,u.name)}<strong>${esc(u.name)}</strong><span class="muted small">${esc(u.schoolClass||'Ingen klass')}</span><button class="btn btn-sm btn-danger" data-avatar="${esc(u.id)}">Ta bort profilbild</button></article>`).join('')||'<section class="card muted">Inga profilbilder att granska.</section>'}</div>${pageLinks('avatars',d)}`;
+    view.onclick=async e=>{const btn=e.target.closest('[data-avatar]');if(!btn||!confirm('Ta bort profilbilden? Kontot påverkas inte i övrigt.'))return;btn.disabled=true;try{await api('/api/admin/avatars/'+btn.dataset.avatar,'DELETE');toast('Profilbilden togs bort.');await routes.avatars(arg);}catch(error){toast(error.message,true);btn.disabled=false;}};
+  };
+  routes.sessions=async arg=>{
+    const d=await api('/api/admin/sessions?page='+(Number(arg)||1));
+    view.innerHTML=`<div class="page-head"><div><h1>Inloggade sessioner</h1><p class="muted">Hantera aktiva sessioner för konton du har rätt att hantera. Inga IP-adresser eller sessionstokens visas.</p></div><div class="inbox-count">${d.total} aktiva</div></div><section class="card"><div class="users-table-wrap"><table><thead><tr><th>Användare</th><th>Enhet</th><th>Inloggad</th><th>Upphör</th><th></th></tr></thead><tbody>${d.items.map(s=>`<tr><td><strong>${esc(s.name)}</strong></td><td>${esc(s.device)}</td><td>${fmt(s.createdAt)}</td><td>${fmt(s.expiresAt)}</td><td><button class="btn btn-sm btn-danger" data-session="${esc(s.id)}">Logga ut enheten</button></td></tr>`).join('')}</tbody></table></div>${d.items.length?'':'<p class="muted">Inga aktiva sessioner.</p>'}</section>${pageLinks('sessions',d)}`;
+    view.onclick=async e=>{const btn=e.target.closest('[data-session]');if(!btn||!confirm('Avsluta den här sessionen? Användaren behöver logga in igen.'))return;btn.disabled=true;try{await api('/api/admin/sessions/'+btn.dataset.session,'DELETE');toast('Sessionen avslutades.');await routes.sessions(arg);}catch(error){toast(error.message,true);btn.disabled=false;}};
+  };
   /* ---------- Router ---------- */
   async function badgeUpdate() {
     try { const s = await api('/api/admin/stats'); const b = $('#badge'); b.hidden = !s.unread; b.textContent = s.unread; } catch {}
@@ -719,10 +755,10 @@
   async function router() {
     if (analyticsRefreshTimer) { clearInterval(analyticsRefreshTimer); analyticsRefreshTimer = null; }
     const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
-    const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', analytics: 'analytics', settings: 'settings' };
+    const required = { dashboard: 'dashboard', posts: 'posts', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', analytics: 'analytics', comments:'comments',avatars:'avatars',sessions:'sessions', settings: 'settings' };
     const permission = required[name];
     if (permission && !hasPermission(permission)) {
-      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'membership', 'analytics', 'settings', 'users'].find((key) => hasPermission(key));
+      const firstAllowed = ['dashboard', 'posts', 'board', 'messages', 'membership', 'analytics', 'settings', 'users','comments','avatars','sessions'].find((key) => hasPermission(key));
       if (firstAllowed && location.hash !== '#' + firstAllowed) { location.hash = '#' + firstAllowed; return; }
       view.innerHTML = '<section class="card"><h2>Ingen åtkomst</h2><p class="muted">Ditt konto har ännu inte fått behörighet till något avsnitt. Kontakta huvudadministratören.</p></section>';
       return;

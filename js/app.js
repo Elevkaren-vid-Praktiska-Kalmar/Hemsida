@@ -14,7 +14,8 @@
   }
 
   let S = {}, account = null;
-  const accountLink = (small=false) => account ? '<a class="profile-avatar avatar-'+(['navy','wine','forest','violet'].includes(account.avatarColor)?account.avatarColor:'navy')+'" href="/profil" aria-label="Min profil" title="Min profil">'+esc((account.firstName||account.name||'?').slice(0,1)+(account.lastName||'').slice(0,1))+'</a>' : '<a class="btn btn-outline'+(small?' btn-sm':'')+'" href="/login.html">Logga in</a>';
+  const accountAvatar = a => /^\/api\/avatars\/[0-9a-f]{32}$/.test(a?.avatarUrl||'')?'<img src="'+esc(a.avatarUrl)+'" alt="">':esc((a?.firstName||a?.name||'?').slice(0,1)+(a?.lastName||'').slice(0,1));
+  const accountLink = (small=false) => account ? '<a class="profile-avatar avatar-'+(['navy','wine','forest','violet'].includes(account.avatarColor)?account.avatarColor:'navy')+'" href="/profil" aria-label="Min profil" title="Min profil">'+accountAvatar(account)+'</a>' : '<a class="btn btn-outline'+(small?' btn-sm':'')+'" href="/login.html">Logga in</a>';
   const NAV = [['/', 'Hem'], ['/om-oss.html', 'Om oss'], ['/styrelsen.html', 'Styrelsen'], ['/nyheter.html', 'Nyheter'], ['/kontakt.html', 'Kontakt']];
 
   /* ---------- Header & footer (samma på alla sidor) ---------- */
@@ -417,6 +418,7 @@
           ${p.image ? `<img class="article-cover" src="${esc(p.image)}" alt="">` : ''}
           <div class="article-body">${p.content}</div>
           <div class="article-foot"><a class="btn btn-outline-dark" href="/nyheter.html">← Alla nyheter</a></div>`;
+        if(typeof window.initArticleComments==='function')window.initArticleComments(p.slug,account);
         const { posts } = await api('/api/posts?limit=4');
         const rel = posts.filter((x) => x.slug !== p.slug).slice(0, 3);
         if (rel.length) { $('#related').innerHTML = rel.map(postCard).join(''); $('#related-wrap').hidden = false; reveal(); }
