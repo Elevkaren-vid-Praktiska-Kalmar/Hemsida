@@ -9,6 +9,9 @@ const PERMISSION_KEYS = Object.freeze([
   'users',
   'membership',
   'analytics',
+  'comments',
+  'avatars',
+  'sessions',
 ]);
 
 const permissionFields = Object.fromEntries(
@@ -28,6 +31,8 @@ const schema = new mongoose.Schema(
     analyticsConsentAt: {type: Date, default: null},
     authVersion: { type: Number, default: 0 },
     avatarColor: { type: String, enum: ['navy','wine','forest','violet'], default: 'navy' },
+    avatarKey: {type:String,default:'',index:true},
+    avatarData: {type:Buffer,select:false},
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['superadmin', 'custom'], default: 'custom' },
     permissions: permissionFields,
