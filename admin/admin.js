@@ -422,6 +422,8 @@
           <option value="1y">Senaste året</option>
           <option value="2y">Senaste 2 åren</option>
         </select>
+        <button type="button" class="btn btn-sm" id="analytics-export">Exportera vald period</button>
+        ${me.role === 'superadmin' ? '<button type="button" class="btn btn-sm" id="analytics-toggle" disabled>Ändra insamling</button><button type="button" class="btn btn-sm" id="analytics-reset">Radera all statistik</button>' : ''}
         <span class="analytics-live-dot" aria-hidden="true"></span>
         <p id="analytics-live" class="analytics-live" role="status" aria-live="polite">Ansluter till statistik…</p>
       </section>
@@ -431,6 +433,7 @@
     const content = $('#analytics-content');
     const live = $('#analytics-live');
     let busy = false;
+    let lastData = null;
     const duration = (seconds) => {
       if (!seconds) return '–';
       const mins = Math.floor(seconds / 60);
@@ -445,6 +448,9 @@
       busy = true;
       try {
         const d = await api('/api/admin/analytics?range=' + encodeURIComponent(range.value));
+        lastData = d;
+        const toggle = $('#analytics-toggle');
+        if (toggle) { toggle.disabled = false; toggle.textContent = d.enabled ? 'Pausa insamling' : 'Starta insamling'; }
         content.innerHTML = `
           <div class="analytics-stats">
             <section class="card analytics-stat"><span>Sidvisningar</span><strong>${d.pageViews.toLocaleString('sv-SE')}</strong><small>Totalt under vald period</small></section>
@@ -462,6 +468,25 @@
       } finally {
         busy = false;
       }
+    };
+    $('#analytics-export').onclick = () => {
+      if (!lastData || lastData.range !== range.value) return toast('Vänta tills vald period laddats.', true);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(lastData,null,2)],{type:'application/json'}));
+      const a = document.createElement('a'); a.href=url; a.download='webbplatsstatistik-'+range.value+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    const toggle = $('#analytics-toggle');
+    if (toggle) toggle.onclick = guard(toggle, async () => {
+      if (!lastData) return;
+      await api('/api/admin/analytics/settings','PUT',{enabled:!lastData.enabled}); toast('Inställningen sparades.'); await load();
+    });
+    const reset = $('#analytics-reset');
+    if (reset) reset.onclick = () => {
+      const box = modal('Radera all webbplatsstatistik','<p>Tar bort alla dagsvärden och kortlivade analysuppgifter permanent. Ny statistik kan samlas in igen om insamlingen är aktiv.</p><div class="field"><label for="reset-confirm">Skriv RADERA STATISTIK</label><input id="reset-confirm" autocomplete="off"></div><button type="button" class="btn btn-primary" id="reset-now" disabled>Radera permanent</button>');
+      const input = $('#reset-confirm',box.el), button = $('#reset-now',box.el);
+      input.oninput = () => { button.disabled = input.value !== 'RADERA STATISTIK'; };
+      button.onclick = guard(button,async () => {
+        await api('/api/admin/analytics','DELETE',{confirmation:input.value}); lastData=null; box.close(); toast('All webbplatsstatistik har raderats.'); await load();
+      });
     };
     range.addEventListener('change', load);
     await load();
@@ -490,7 +515,16 @@
           <h2>eBas-registrering</h2>
           <div class="field"><label>Länk till eBas vanliga registreringssida</label><input name="memberLink" type="url" required value="${esc(settings.memberLink || '')}"></div>
           <p class="hint">Elever kan alltid gå vidare till den vanliga registreringen hos eBas. Länken visas även om webbregistreringen stängs av.</p>
-          <button class="btn btn-primary" type="submit">Spara inställningar</button>
+          <section class="card"><h2>Informationspopup</h2>
+          <p class="muted">Avstängd som standard. Visas högst en gång per valt intervall i samma webbläsarflik, endast på valda sidor.</p>
+          <label><input type="checkbox" name="noticeEnabled" ${s.noticeEnabled ? 'checked' : ''}> Aktivera informationspopup</label>
+          <div class="field"><label>Rubrik</label><input name="noticeTitle" maxlength="100" value="${esc(s.noticeTitle || '')}"></div>
+          <div class="field"><label>Meddelande</label><textarea name="noticeText" maxlength="500">${esc(s.noticeText || '')}</textarea></div>
+          <div class="field"><label>Minsta intervall (minuter)</label><input name="noticeMinutes" type="number" min="1" max="1440" value="${Number(s.noticeMinutes) || 5}"></div>
+          <div class="field"><label>Visa på sidor</label>${[['all','Alla publika sidor'],['home','Startsida'],['about','Om oss'],['board','Styrelsen'],['news','Nyheter'],['article','Artiklar'],['member','Bli medlem'],['contact','Kontakt'],['privacy','Integritet'],['terms','Villkor']].map(([key,label]) => `<label><input type="checkbox" name="noticePages" value="${key}" ${(s.noticePages || []).includes(key) ? 'checked' : ''}> ${label}</label>`).join('')}</div>
+          <button type="button" class="btn btn-sm" id="notice-preview">Förhandsvisa text</button>
+        </section>
+        <button class="btn btn-primary" type="submit">Spara inställningar</button>
         </section>
       </form>`;
     const form = $('#membership-settings');
@@ -544,12 +578,18 @@
       e.target.value = '';
     };
     const f = $('#sf');
+    $('#notice-preview').onclick = () => modal(f.noticeTitle.value || 'Förhandsvisning','<p>'+esc(f.noticeText.value || 'Inget meddelande angivet.')+'</p>');
     f.onsubmit = async (e) => {
       e.preventDefault();
       const b = $('button[type=submit]', f); b.disabled = true;
       try {
         const d = {}; ['heroTitle', 'heroSubtitle', 'aboutText', 'contactEmail', 'phone', 'address', 'instagram', 'facebook', 'tiktok'].forEach((k) => d[k] = f[k].value);
         d.heroImages = hero;
+        d.noticeEnabled = f.noticeEnabled.checked;
+        d.noticeTitle = f.noticeTitle.value;
+        d.noticeText = f.noticeText.value;
+        d.noticeMinutes = Number(f.noticeMinutes.value);
+        d.noticePages = [...f.querySelectorAll('input[name=noticePages]:checked')].map(el => el.value);
         await api('/api/admin/settings', 'PUT', d); toast('Inställningarna är sparade.');
       } catch (er) { toast(er.message, true); }
       b.disabled = false;
@@ -598,7 +638,7 @@
           <div class="field"><label for="msg-status">Status</label><select id="msg-status"><option value="new" ${currentStatus === 'new' ? 'selected' : ''}>Nytt</option><option value="in_progress" ${currentStatus === 'in_progress' ? 'selected' : ''}>Pågår</option><option value="answered" ${currentStatus === 'answered' ? 'selected' : ''}>Besvarat</option><option value="closed" ${currentStatus === 'closed' ? 'selected' : ''}>Avslutat</option></select></div>
           <div class="field"><label for="msg-priority">Prioritet</label><select id="msg-priority"><option value="normal" ${(message.priority || 'normal') === 'normal' ? 'selected' : ''}>Normal</option><option value="high" ${message.priority === 'high' ? 'selected' : ''}>Hög</option><option value="urgent" ${message.priority === 'urgent' ? 'selected' : ''}>Akut</option></select></div>
           <div class="field"><label for="msg-category">Kategori</label><select id="msg-category"><option value="general" ${(message.category || 'general') === 'general' ? 'selected' : ''}>Allmänt</option><option value="membership" ${message.category === 'membership' ? 'selected' : ''}>Medlemskap</option><option value="privacy" ${message.category === 'privacy' ? 'selected' : ''}>Integritet</option><option value="technical" ${message.category === 'technical' ? 'selected' : ''}>Teknik</option><option value="other" ${message.category === 'other' ? 'selected' : ''}>Övrigt</option></select></div>
-          ${isPrivacyAccess ? `<label class="verify-check"><input id="msg-identity-verified" type="checkbox" ${message.identityVerified ? 'checked' : ''}> Jag har kontrollerat personens identitet separat och säkert</label><p class="muted small">Skapa inte ett registerutdrag förrän identiteten är kontrollerad. Vi sparar inte personliga besökshistoriker; medlemsuppgifter hanteras i eBas.</p>` : ''}
+          ${isPrivacyAccess ? `<label class="verify-check"><input id="msg-identity-verified" type="checkbox" ${message.identityVerified ? 'checked' : ''}> Jag har kontrollerat personens identitet separat och säkert</label><p class="muted small">Skapa inte ett registerutdrag förrän identiteten är kontrollerad. Kortlivad webbläsarstatistik hämtas av besökaren själv på integritetssidan. Medlemsuppgifter hanteras i eBas.</p>` : ''}
           <div class="actions inbox-actions"><a class="btn btn-sm" href="mailto:${esc(message.email)}?subject=${encodeURIComponent('Re: ' + (message.subject || 'Ditt meddelande'))}">Svara via e-post</a><button type="button" class="btn btn-sm btn-primary" id="save-message">Spara ändringar</button>${isPrivacyAccess ? '<button type="button" class="btn btn-sm" id="export-message" ' + (message.identityVerified ? '' : 'disabled') + '>Skapa registerutdrag</button>' : ''}</div>
         </div>`, true);
       try {
@@ -642,7 +682,7 @@
           link.download = 'registerutdrag-' + new Date().toISOString().slice(0, 10) + '.json';
           link.click();
           URL.revokeObjectURL(url);
-          toast('Registerutdraget har skapats. Kontrollera innehållet innan det lämnas ut.');
+          toast('Registerutdraget har skapats. Granska filen och dela den via en säker, verifierad kanal.');
         } catch (error) { toast(error.message, true); }
         button.disabled = false;
       });

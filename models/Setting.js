@@ -4,6 +4,12 @@ const schema = new mongoose.Schema({
   key: { type: String, default: 'site', unique: true },
   memberLink: { type: String, default: 'https://ebas.sverigeselevkarer.se/blimedlem/praktiska' },
   websiteRegistrationEnabled: { type: Boolean, default: true },
+  analyticsEnabled: { type: Boolean, default: true },
+  noticeEnabled: { type: Boolean, default: false },
+  noticeTitle: { type: String, default: 'Information från elevkåren' },
+  noticeText: { type: String, default: '' },
+  noticeMinutes: { type: Number, default: 5, min: 1, max: 1440 },
+  noticePages: { type: [String], default: ['home'] },
   heroTitle: { type: String, default: 'Vi gör skoltiden bättre.' },
   heroSubtitle: {
     type: String,

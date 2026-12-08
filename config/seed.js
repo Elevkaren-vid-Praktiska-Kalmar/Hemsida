@@ -1,6 +1,5 @@
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
-const Post = require('../models/Post');
 const Setting = require('../models/Setting');
 
 module.exports = async function seed() {
@@ -49,22 +48,5 @@ module.exports = async function seed() {
   // Inga exempelpersoner läggs in automatiskt. Styrelsen skapas av en
   // administratör via den behörighetsskyddade adminpanelen.
   
-  // --- Första nyheten ---
-  if ((await Post.countDocuments()) === 0) {
-    await Post.create({
-      title: 'Välkommen till Elevkåren!',
-      slug: 'valkommen-till-elevkaren',
-      summary: 'Nu har Elevkåren vid Praktiska Gymnasiet Kalmar fått en egen webbplats. Här hittar du nyheter, styrelsen och allt om hur du blir medlem.',
-      category: 'Nyheter',
-      status: 'published',
-      publishedAt: new Date(),
-      author: 'Elevkåren',
-      content:
-        '<p>Välkommen till Elevkårens nya webbplats! Här samlar vi allt som rör elevkåren på Praktiska Gymnasiet Kalmar – nyheter, evenemang, information om styrelsen och hur du blir medlem.</p>' +
-        '<h2>Varför en elevkår?</h2><p>Elevkåren är elevernas röst. Vi arbetar för att alla ska trivas, känna sig delaktiga och få vara med och påverka skolvardagen.</p>' +
-        '<h2>Bli medlem</h2><p>Ju fler vi är, desto starkare röst har vi. Gå till sidan <a href="/bli-medlem.html">Bli medlem</a> och registrera dig – det tar bara någon minut.</p>' +
-        '<p><em>Det här är en exempelartikel. Logga in i adminpanelen för att redigera eller ta bort den.</em></p>',
-    });
-    console.log('✔ Exempelnyhet inlagd i databasen');
-  }
+  // Nyheter skapas endast manuellt i adminpanelen.
 };
