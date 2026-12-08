@@ -2,9 +2,10 @@
   const $=id=>document.getElementById(id), login=$('login-form'), register=$('register-form');
   const err=$('err'), re=$('register-error');
   function error(box,text){box.textContent=text;box.hidden=!text;}
-  async function send(path,data){const res=await fetch('/api/auth/'+path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await res.json();if(!res.ok)throw Error(d.error||'Något gick fel.');return d;}
-  const redirect=()=>location.replace('/profil.html');
-  fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'}).then(res=>{if(res.ok)redirect();}).catch(()=>{});
+  async function send(path,data){return accountApi.request('/api/auth/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});}
+  const redirect=()=>location.replace('/profil');
+  async function verifySession(){try{return await accountApi.request('/api/auth/me');}catch(error){if(error.status===401)throw Error('Inloggningen accepterades, men webbläsaren kunde inte behålla sessionskakan. Tillåt nödvändiga kakor och försök igen.');throw error;}}
+  accountApi.request('/api/auth/me').then(user=>{if(user?.id)redirect();}).catch(()=>{});
   function step(two){
     $('register-step-one').hidden=two;$('register-step-two').hidden=!two;
     $('register-progress').textContent=two?'Steg 2 av 2 · Säkerhet':'Steg 1 av 2 · Dina uppgifter';
@@ -16,6 +17,6 @@
   $('register-next').onclick=()=>{for(const el of $('register-step-one').querySelectorAll('input'))if(!el.reportValidity())return;step(true);$('reg-password').focus();};
   $('register-back').onclick=()=>step(false);
   $('toggle-pw').onclick=e=>{const el=$('password');el.type=el.type==='password'?'text':'password';e.currentTarget.textContent=el.type==='password'?'Visa':'Dölj';};
-  login.onsubmit=async e=>{e.preventDefault();const button=login.querySelector('[type=submit]');button.disabled=true;error(err,'');try{await send('login',{email:$('email').value,password:$('password').value});redirect();}catch(ex){error(err,ex.message);}finally{button.disabled=false;}};
-  register.onsubmit=async e=>{e.preventDefault();if(!$('register-step-one').hidden){$('register-next').click();return;}const button=register.querySelector('[type=submit]');const d=Object.fromEntries(new FormData(register));if(d.password!==d.confirm)return error(re,'Lösenorden matchar inte.');if(new TextEncoder().encode(d.password).length>72)return error(re,'Lösenordet är för långt.');d.acceptTerms=register.elements.acceptTerms.checked;delete d.confirm;button.disabled=true;error(re,'');try{await send('register',d);redirect();}catch(ex){error(re,ex.message);}finally{button.disabled=false;}};
+  login.onsubmit=async e=>{e.preventDefault();const button=login.querySelector('[type=submit]');button.disabled=true;error(err,'');try{const result=await send('login',{email:$('email').value,password:$('password').value});if(!result.ok)throw Error('Inloggningen kunde inte slutföras.');await verifySession();redirect();}catch(ex){error(err,ex.message);}finally{button.disabled=false;}};
+  register.onsubmit=async e=>{e.preventDefault();if(!$('register-step-one').hidden){$('register-next').click();return;}const button=register.querySelector('[type=submit]');const d=Object.fromEntries(new FormData(register));if(d.password!==d.confirm)return error(re,'Lösenorden matchar inte.');if(new TextEncoder().encode(d.password).length>72)return error(re,'Lösenordet är för långt.');d.acceptTerms=register.elements.acceptTerms.checked;delete d.confirm;button.disabled=true;error(re,'');try{const result=await send('register',d);if(!result.ok)throw Error('Något gick fel.');await verifySession();redirect();}catch(ex){error(re,ex.message);}finally{button.disabled=false;}};
 })();

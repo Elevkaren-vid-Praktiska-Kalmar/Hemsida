@@ -4,7 +4,7 @@
 <main class="profile-page"><div class="container profile-container">
   <p id="profile-loading" role="status">Laddar din profil…</p>
   <div id="profile-content" hidden>
-    <section class="profile-hero"><div id="profile-avatar" class="profile-avatar avatar-navy" aria-hidden="true">?</div><div><span class="eyebrow">Mitt konto</span><h1 id="profile-name">Min profil</h1><p id="profile-email"></p></div><div class="profile-actions"><a id="admin-link" href="/admin/" class="btn btn-light" hidden>Adminpanel ↗</a><button type="button" id="logout" class="btn btn-outline">Logga ut</button></div></section>
+    <section class="profile-hero"><div id="profile-avatar" class="profile-avatar avatar-navy" aria-hidden="true">?</div><div><span class="eyebrow">Mitt konto</span><h1 id="profile-name">Min profil</h1><p id="profile-email"></p></div><div class="profile-actions"><span id="admin-link-slot"></span><button type="button" id="logout" class="btn btn-outline">Logga ut</button></div></section>
     <nav class="profile-nav" aria-label="Profilinställningar"><a href="#personligt">Personligt</a><a href="#statistik">Min statistik</a><a href="#sakerhet">Säkerhet</a><a href="#enheter">Enheter</a></nav>
     <div class="profile-grid">
       <section id="personligt" class="profile-card"><span class="eyebrow">01 · Ditt konto</span><h2>Personliga uppgifter</h2><p>Du kan ändra ditt namn, telefonnummer och klass. Kontakta oss för att ändra e-postadressen.</p>
@@ -15,4 +15,4 @@
       <section id="enheter" class="profile-card"><span class="eyebrow">04 · Sessioner</span><h2>Inloggade enheter</h2><p>Webbläsare och operativsystem uppskattas från enhetens information. Sessionerna går ut efter 12 timmar.</p><div id="session-list"></div><button id="logout-all" type="button" class="btn profile-danger">Logga ut alla enheter</button></section>
     </div><p class="profile-help">Behöver du hjälp? <a href="/kontakt.html">Kontakta elevkåren</a> · <a href="/integritet.html">Integritet och cookies</a></p>
   </div>
-</div></main><div id="profile-status" role="status" aria-live="polite" hidden></div><div id="site-footer"></div><script src="/js/app.js" defer></script><script src="/js/profile.js" defer></script></body></html>
+</div></main><div id="profile-status" role="status" aria-live="polite" hidden></div><div id="site-footer"></div><script src="/js/app.js?v=3" defer></script><script src="/js/account-api.js" defer></script><script src="/js/profile.js?v=3" defer></script></body></html>

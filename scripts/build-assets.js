@@ -18,4 +18,7 @@ for (const directory of ['css', 'js', 'images', 'admin']) {
   fs.cpSync(path.join(root, directory), path.join(dist, directory), { recursive: true });
 }
 
+for(const asset of ['profil.html','login.html','js/account-api.js','js/profile.js','js/login.js']) {
+  if(!fs.existsSync(path.join(dist,asset)))throw new Error('Missing account asset: '+asset);
+}
 console.log('✔ dist/ built for Cloudflare Workers Static Assets');
