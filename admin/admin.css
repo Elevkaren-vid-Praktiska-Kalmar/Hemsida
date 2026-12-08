@@ -266,3 +266,15 @@ html[data-theme] input::placeholder,html[data-theme] textarea::placeholder{color
 html[data-theme] .theme-control select{color:#fff;background:#202744}
 html[data-theme="dark"] .mobile-bar{background:#1a2233;color:#f0f2f8}
 @media(max-width:760px){.main{min-width:0}.analytics-toolbar select{max-width:100%;min-width:0}.modal{max-width:100%}.inbox-item{padding:14px 12px}}
+
+.theme-switch{display:inline-flex;align-items:center;gap:3px;padding:4px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 24%,transparent);border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;vertical-align:middle}
+.theme-option{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:1px solid transparent;border-radius:10px;background:transparent;color:inherit;cursor:pointer;transition:background .22s,color .22s,transform .25s,box-shadow .22s}
+.theme-option svg{width:19px;height:19px;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.theme-option:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.theme-option:hover svg{transform:scale(1.12) rotate(-8deg)}
+.theme-option[aria-pressed="true"]{background:#e8d7b6;color:#242238;box-shadow:0 2px 6px #0002}
+.theme-option[aria-pressed="true"] svg{animation:theme-select .3s ease both}
+.theme-option:focus-visible{outline:2px solid #d6aa75;outline-offset:2px}
+@keyframes theme-select{from{transform:scale(.78)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.theme-option,.theme-option svg{transition:none;animation:none}}
+
+.side-foot [data-theme-mount]{padding:4px 0 10px}
