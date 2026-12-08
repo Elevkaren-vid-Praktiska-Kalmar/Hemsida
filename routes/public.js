@@ -10,6 +10,7 @@ const Message = require('../models/Message');
 const AnalyticsDaily = require('../models/AnalyticsDaily');
 const AnalyticsVisitorDay = require('../models/AnalyticsVisitorDay');
 const AnalyticsRecentEvent = require('../models/AnalyticsRecentEvent');
+const { withAnalyticsWrite } = require('../utils/analytics-write');
 const { h, str, isEmail } = require('../utils');
 const { normalizeMemberInput, submitMemberToEbas } = require('../services/ebas');
 
@@ -81,6 +82,8 @@ router.post(
     if (!path || !['pageview', 'click', 'duration'].includes(type)) return res.status(400).json({ error: 'Ogiltig statistikpost.' });
     if (type === 'click' && !analyticsTarget(req.body?.target)) return res.status(400).json({ error: 'Ogiltig länk.' });
 
+    await withAnalyticsWrite(async () => {
+    if ((await Setting.get()).analyticsEnabled === false) return res.status(204).end();
     const now = new Date();
     const day = now.toISOString().slice(0, 10);
     const visitorHash = analyticsKey(visitorId + ':' + day);
@@ -126,9 +129,34 @@ router.post(
       expiresAt: shortExpiry,
     });
     res.status(204).end();
+    });
   })
 );
 
+// Browser-local privacy tools: never accept a visitor ID supplied in the body.
+const browserPrivacyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
+router.post('/analytics/privacy', browserPrivacyLimiter, h(async (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+  if (!req.is('application/json') || !['export', 'delete'].includes(req.body?.action)) return res.status(400).json({ error: 'Ogiltig begäran.' });
+  const id = String(req.cookies?.site_analytics_id || '');
+  const now = new Date();
+  const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  const hashes = valid ? [0,1,2].map(n => analyticsKey(id + ':' + new Date(now.getTime() - n * 86400000).toISOString().slice(0,10))) : [];
+  const query = { visitorHash: { $in: hashes } };
+  if (req.body.action === 'delete') {
+    await withAnalyticsWrite(async () => {
+      await AnalyticsRecentEvent.deleteMany(query); await AnalyticsVisitorDay.deleteMany(query);
+    });
+    const secure = process.env.COOKIE_SECURE === 'true' || req.secure;
+    res.clearCookie('site_analytics_id', { path: '/', sameSite: 'lax', secure });
+    res.cookie('site_consent', 'essential', { path: '/', sameSite: 'lax', secure, maxAge: 365 * 86400000 });
+    return res.json({ ok: true });
+  }
+  const events = await AnalyticsRecentEvent.find({ ...query, expiresAt: { $gt: now } }).select('-_id type path target seconds createdAt expiresAt').sort({ createdAt: 1 }).lean();
+  const visitorDays = await AnalyticsVisitorDay.find({ ...query, expiresAt: { $gt: now } }).select('-_id day expiresAt').lean();
+  res.json({ generatedAt: now, events, visitorDays, note: 'Bara denna webbläsares kvarvarande uppgifter. Sammanställda dagsvärden kan inte knytas till en enskild person.' });
+}));
+ 
 // Membership details pass through this Worker to eBas and are never written to MongoDB.
 const membershipLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

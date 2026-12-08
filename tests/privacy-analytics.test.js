@@ -78,14 +78,15 @@ test('privacy policy routes remain accessible before cookie consent is chosen', 
 });
 
 
-test('paused registration notice is only shown on the membership page', () => {
-  const source = read('js/app.js');
-  assert.match(source, /document\.body\.dataset\.page !== 'member'.*S\.websiteRegistrationEnabled !== false/);
+test('paused registration notice stays in the membership form', () => {
+  const source = read('js/member.js');
   const memberPage = read('bli-medlem.html');
   assert.match(memberPage, /id="open-member-form"/);
+  assert.match(memberPage, /id="member-disabled-notice"/);
+  assert.match(source, /settings\.websiteRegistrationEnabled !== false/);
   assert.match(source, /if \(!registrationEnabled\)/);
+  assert.match(source, /disabledNotice\.hidden = false/);
 });
-
 
 test('paused membership corner toast is removed from the public site', () => {
   const source = read('js/app.js');

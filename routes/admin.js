@@ -12,6 +12,8 @@ const Setting = require('../models/Setting');
 const Message = require('../models/Message');
 const AnalyticsDaily = require('../models/AnalyticsDaily');
 const AnalyticsRecentEvent = require('../models/AnalyticsRecentEvent');
+const AnalyticsVisitorDay = require('../models/AnalyticsVisitorDay');
+const { withAnalyticsWrite } = require('../utils/analytics-write');
 const Media = require('../models/Media');
 
 router.use(requireAuth);
@@ -132,6 +134,7 @@ router.get(
     res.set('Cache-Control', 'no-store');
     res.json({
       range, pageViews, uniqueVisitors,
+      enabled: (await Setting.get()).analyticsEnabled !== false,
       visitorMetric: range === '24h' ? 'unika webbläsare (uppskattning)' : 'unika webbläsare per dag, summerat',
       averageDurationSeconds: durationSamples ? Math.round(totalDurationSeconds / durationSamples) : 0,
       averageDurationByPage: [...pageDurations.entries()].map(([label, value]) => ({ label, seconds: value.samples ? Math.round(value.seconds / value.samples) : 0, samples: value.samples })).sort((a, b) => b.samples - a.samples).slice(0, 8),
@@ -143,6 +146,24 @@ router.get(
   })
 );
 
+router.delete('/analytics', requirePermission('analytics'), h(async (req, res) => {
+  if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Endast huvudadministratören kan nollställa statistiken.' });
+  if (req.body?.confirmation !== 'RADERA STATISTIK') return res.status(400).json({ error: 'Bekräfta raderingen uttryckligen.' });
+  const result = await withAnalyticsWrite(async () => {
+    const [daily, visitors, events] = await Promise.all([AnalyticsDaily.deleteMany({}), AnalyticsVisitorDay.deleteMany({}), AnalyticsRecentEvent.deleteMany({})]);
+    return { daily: daily.deletedCount, visitors: visitors.deletedCount, events: events.deletedCount };
+  });
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, deleted: result });
+}));
+router.put('/analytics/settings', requirePermission('analytics'), h(async (req, res) => {
+  if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Endast huvudadministratören kan ändra insamlingen.' });
+  if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ error: 'Ogiltigt val.' });
+  await withAnalyticsWrite(async () => {
+    const s = await Setting.get(); s.analyticsEnabled = req.body.enabled; await s.save();
+  });
+  res.json({ ok: true, enabled: req.body.enabled });
+}));
 /* ---------- Nyheter ---------- */
 async function uniqueSlug(title, excludeId) {
   const base = slugify(title, { lower: true, strict: true, locale: 'sv' }) || 'nyhet';
@@ -417,6 +438,16 @@ router.put(
     ['instagram', 'facebook', 'tiktok'].forEach((k) => {
       if (b[k] !== undefined) s[k] = b[k] === '' ? '' : safeUrl(b[k]);
     });
+    if (b.noticeEnabled !== undefined) {
+      const allowedPages = ['all','home','about','board','news','article','member','contact','privacy','terms'];
+      if (typeof b.noticeEnabled !== 'boolean' || !Number.isInteger(b.noticeMinutes) || b.noticeMinutes < 1 || b.noticeMinutes > 1440 ||
+          !Array.isArray(b.noticePages) || b.noticePages.some(p => !allowedPages.includes(p)) ||
+          (b.noticeEnabled && (!str(b.noticeTitle, 100) || !str(b.noticeText, 500) || !b.noticePages.length))) {
+        return res.status(400).json({ error: 'Ange rubrik, meddelande, giltiga sidor och intervall mellan 1 och 1440 minuter.' });
+      }
+      s.noticeEnabled = b.noticeEnabled; s.noticeTitle = str(b.noticeTitle, 100); s.noticeText = str(b.noticeText, 500);
+      s.noticeMinutes = b.noticeMinutes; s.noticePages = [...new Set(b.noticePages)];
+    }
     if (Array.isArray(b.heroImages)) s.heroImages = b.heroImages.map(safeImage).filter(Boolean).slice(0, 10);
     await s.save();
     res.json(s);
@@ -461,7 +492,7 @@ router.get(
       scope: 'Webbplatsens egna kontaktmeddelanden. Medlemsuppgifter i eBas hanteras av eBas. Statistik lagras som sammanställda dagsvärden och individuella analysuppgifter gallras inom 48 timmar.',
       contactMessages: related,
       privacyRequests: await Message.find({ ...emailMatch, category: 'privacy' }).sort({ createdAt: 1 }).select('subject requestType message createdAt status').lean(),
-      note: 'Kontrollera att svaret är fullständigt och att identiteten har verifierats på ett säkert sätt innan materialet lämnas till den registrerade.'
+      note: 'Granska att svaret är fullständigt och inte röjer andras uppgifter. Lämna det via en säker, verifierad kanal. Kvarvarande webbläsarstatistik kan hämtas separat på integritetssidan.'
     });
   })
 );

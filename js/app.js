@@ -97,7 +97,7 @@
     document.querySelectorAll('script[data-talksilo-consent], iframe[src*="talksilo.com"], [id*="talksilo"], [class*="talksilo"]').forEach((element) => element.remove());
   }
   function sendAnalytics(payload) {
-    if (cookie('site_consent') !== 'all' || !cookie('site_analytics_id')) return;
+    if (S.analyticsEnabled === false || cookie('site_consent') !== 'all' || !cookie('site_analytics_id')) return;
     fetch('/api/analytics/event', {
       method: 'POST',
       credentials: 'same-origin',
@@ -234,6 +234,50 @@
   }
 
 
+  function initSiteNotice() {
+    if (!S.noticeEnabled || !S.noticeText || !S.noticeTitle) return;
+    const page = /^\/integritet(?:\.html)?$/.test(location.pathname) ? 'privacy' : /^\/villkor(?:\.html)?$/.test(location.pathname) ? 'terms' : document.body.dataset.page;
+    if (!S.noticePages?.some(p => p === 'all' || p === page)) return;
+    const interval = Math.max(1, Math.min(1440, Number(S.noticeMinutes) || 5)) * 60000;
+    const key = 'site_notice_last_shown';
+    const show = () => {
+      if (document.visibilityState === 'hidden' || document.getElementById('cookie-consent') || document.getElementById('site-notice')) return;
+      try {
+        const last = Number(sessionStorage.getItem(key)) || 0;
+        if (Date.now() - last < interval) return;
+        sessionStorage.setItem(key, String(Date.now()));
+      } catch { return; }
+      const notice = document.createElement('aside');
+      notice.id = 'site-notice'; notice.className = 'site-notice'; notice.setAttribute('role','status');
+      const close = document.createElement('button'); close.type = 'button'; close.className = 'site-notice-close'; close.textContent = '×'; close.setAttribute('aria-label','Stäng meddelandet');
+      const title = document.createElement('strong'); title.textContent = S.noticeTitle;
+      const body = document.createElement('p'); body.textContent = S.noticeText;
+      notice.append(close,title,body); close.onclick = () => notice.remove(); document.body.appendChild(notice);
+      setTimeout(() => notice.remove(),15000);
+    };
+    setTimeout(show,1500); setInterval(show,Math.min(interval,15000));
+  }
+  function initBrowserPrivacy() {
+    const section = $('#browser-privacy'); if (!section) return;
+    const status = $('#browser-privacy-result');
+    section.addEventListener('click', async event => {
+      const button = event.target.closest('[data-browser-privacy]'); if (!button) return;
+      const action = button.dataset.browserPrivacy;
+      if (action === 'delete' && !confirm('Radera kvarvarande statistik för denna webbläsare och stäng av frivilliga cookies?')) return;
+      button.disabled = true;
+      try {
+        const data = await api('/api/analytics/privacy', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action}) });
+        if (action === 'export') {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+          const a = document.createElement('a'); a.href=url; a.download='webblasardata.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+          status.textContent='Registerutdrag för denna webbläsare har hämtats.';
+        } else {
+          analyticsActive=false; deleteCookie('site_analytics_id'); setCookie('site_consent','essential',365*86400); unloadTalkSilo();
+          status.textContent='Kvarvarande webbläsardata har raderats och frivilliga cookies har stängts av.';
+        }
+      } catch(error) { status.textContent=error.message; } finally { button.disabled=false; }
+    });
+  }
   function initPrivacyRequestForm() {
     const form = $('#privacy-request-form');
     if (!form) return;
@@ -405,6 +449,8 @@
 
     initCookieConsent();
     initPrivacyRequestForm();
+    initBrowserPrivacy();
+    initSiteNotice();
     const aboutEl = $('#about-text');
     if (aboutEl && S.aboutText) aboutEl.textContent = S.aboutText;
     reveal();
