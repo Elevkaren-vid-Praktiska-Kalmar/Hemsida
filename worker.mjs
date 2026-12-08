@@ -6,6 +6,7 @@ import { DurableObject } from "cloudflare:workers";
 import { handleAsNodeRequest } from "cloudflare:node";
 import createApp from "./app.js";
 import isApiRequest from "./utils/is-api-request.js";
+import siteAssetPath from "./utils/site-asset-path.js";
 
 const API_PORT = 8787;
 
@@ -36,7 +37,12 @@ export default {
       return api.fetch(request);
     }
 
-    // Non-API requests fall back to the static asset collection.
+    // Serve canonical pages from exact files, without an asset-layer redirect.
+    const assetPath=siteAssetPath(pathname);
+    if(assetPath!==pathname) {
+      const url=new URL(request.url);url.pathname=assetPath;
+      return env.ASSETS.fetch(new Request(url,request));
+    }
     return env.ASSETS.fetch(request);
   },
 };

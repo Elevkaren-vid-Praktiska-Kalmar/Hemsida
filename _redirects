@@ -1,1 +1,1 @@
-/nyheter/* /nyhet.html 200
+# News article routing is handled by worker.mjs (and server.js locally).

@@ -3,7 +3,9 @@
   "name": "hemsida",
   "main": "worker.mjs",
   "compatibility_date": "2026-12-02",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "upload_source_maps": true,
   "workers_dev": true,
   "vars": {
@@ -15,8 +17,37 @@
   "assets": {
     "directory": "./dist/",
     "binding": "ASSETS",
-    "run_worker_first": ["/api", "/api/*"],
-    "not_found_handling": "404-page"
+    "run_worker_first": [
+      "/api",
+      "/api/*",
+      "/",
+      "/index",
+      "/profil",
+      "/profil/",
+      "/login",
+      "/login/",
+      "/admin",
+      "/admin/",
+      "/om-oss",
+      "/om-oss/",
+      "/styrelsen",
+      "/styrelsen/",
+      "/nyheter",
+      "/nyheter/*",
+      "/nyhet",
+      "/nyhet/",
+      "/bli-medlem",
+      "/bli-medlem/",
+      "/kontakt",
+      "/kontakt/",
+      "/integritet",
+      "/integritet/",
+      "/villkor",
+      "/villkor/",
+      "/404"
+    ],
+    "not_found_handling": "404-page",
+    "html_handling": "none"
   },
   "durable_objects": {
     "bindings": [
@@ -29,7 +60,9 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["MongoDBConnection"]
+      "new_sqlite_classes": [
+        "MongoDBConnection"
+      ]
     }
   ],
   "routes": [
