@@ -3,6 +3,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('node:crypto');
 const rateLimit = require('express-rate-limit');
+const totp=require('../utils/totp');
+const QRCode=require('qrcode');
 const User = require('../models/User');
 const Session = require('../models/Session');
 const AccountAnalytics = require('../models/AccountAnalytics');
@@ -25,7 +27,7 @@ router.use((req,res,next)=>{
   if (['POST','PUT','DELETE'].includes(req.method) && !['/logout','/sessions/all'].includes(req.path) && !req.path.startsWith('/sessions/') && !req.is('application/json')) return res.status(400).json({error:'Ogiltig begäran.'});
   next();
 });
-async function signIn(req,res,user) {
+async function signIn(req,res,user,extra={}) {
   if (req.cookies?.token) {
     await getUser(req);
     if (req.session) await Session.deleteOne({_id:req.session._id});
@@ -34,7 +36,7 @@ async function signIn(req,res,user) {
   await Session.create({sid,userId:user._id,version:user.authVersion||0,device:deviceLabel(req.get('user-agent')||''),expiresAt});
   const token=jwt.sign({id:String(user._id),sid},process.env.JWT_SECRET,{expiresIn:'12h',algorithm:'HS256'});
   res.cookie('token',token,{...cookieOptions(),maxAge:12*3600000});
-  res.json({ok:true,user:publicProfile(user)});
+  res.json({ok:true,user:publicProfile(user),...extra});
 }
 router.post('/register',registerLimiter,h(async(req,res)=>{
   const email=str(req.body.email,200).toLowerCase(), profile=profileInput(req.body);
@@ -54,7 +56,78 @@ router.post('/login',limiter,h(async(req,res)=>{
   const user=await User.findOne({email});
   const ok=Buffer.byteLength(password,'utf8')<=72 && await bcrypt.compare(password,user?user.passwordHash:DUMMY_HASH);
   if (!user || !ok) return res.status(401).json({error:'E-postadress eller lösenord är felaktigt.'});
+  if(user.twoFactorEnabled){
+    const challenge=jwt.sign({purpose:'totp-login',id:String(user._id),version:user.authVersion||0},process.env.JWT_SECRET,{algorithm:'HS256',expiresIn:'5m'});
+    return res.json({ok:false,twoFactorRequired:true,challenge});
+  }
   await signIn(req,res,user);
+}));
+const factorLimiter=rateLimit({windowMs:15*60000,limit:30,standardHeaders:true,legacyHeaders:false,message:{error:'För många säkerhetsförsök. Försök igen senare.'}});
+const factorFields='+twoFactorSecret +twoFactorPending +twoFactorPendingSid +twoFactorPendingExpires +twoFactorRecovery +twoFactorLastStep';
+const versionFilter=u=>({_id:u._id,...((u.authVersion||0)===0?{$or:[{authVersion:0},{authVersion:{$exists:false}}]}:{authVersion:u.authVersion})});
+async function factorAttempt(u){
+ const filter={...versionFilter(u),twoFactorEnabled:true},window=Math.floor(Date.now()/900000);
+ await User.updateOne({...filter,twoFactorAttemptWindow:{$ne:window}},{$set:{twoFactorAttemptWindow:window,twoFactorAttempts:0}});
+ const count=await User.updateOne({...filter,twoFactorAttemptWindow:window,twoFactorAttempts:{$lt:10}},{$inc:{twoFactorAttempts:1}});
+ if(!count.matchedCount)throw Object.assign(Error('För många verifieringsförsök. Försök igen om en stund.'),{status:429});
+}
+async function consumeFactor(u,code){
+ await factorAttempt(u);
+ const filter={...versionFilter(u),twoFactorEnabled:true,twoFactorSecret:u.twoFactorSecret};
+ const digest=totp.recoveryDigest(code);
+ if(digest){
+   const write=await User.updateOne({...filter,twoFactorRecovery:digest},{$pull:{twoFactorRecovery:digest}});
+   return write.matchedCount===1;
+ }
+ let step=null;
+ try{step=totp.verify(totp.unseal(u.twoFactorSecret,u._id),code);}catch{}
+ if(step===null)return false;
+ const write=await User.updateOne({...filter,$and:[{$or:[{twoFactorLastStep:{$lt:step}},{twoFactorLastStep:{$exists:false}}]}]},{$set:{twoFactorLastStep:step}});
+ return write.matchedCount===1;
+}
+router.post('/login/2fa',factorLimiter,h(async(req,res)=>{
+ let c;try{c=jwt.verify(String(req.body.challenge||''),process.env.JWT_SECRET,{algorithms:['HS256']});}catch{}
+ if(c?.purpose!=='totp-login'||typeof c.id!=='string'||!/^[a-f0-9]{24}$/i.test(c.id))return res.status(401).json({error:'Inloggningsförsöket har gått ut. Börja om.'});
+ const u=await User.findById(c.id).select(factorFields);
+ if(!u||!u.twoFactorEnabled||(u.authVersion||0)!==c.version)return res.status(401).json({error:'Inloggningsförsöket har gått ut. Börja om.'});
+ if(!await consumeFactor(u,req.body.code))return res.status(400).json({error:'Koden är felaktig eller har redan använts. Försök med nästa kod.'});
+ await signIn(req,res,u);
+}));
+router.get('/2fa',requireAuth,h(async(req,res)=>{
+ const u=await User.findById(req.user._id).select('+twoFactorRecovery');
+ res.json({enabled:u?.twoFactorEnabled===true,recoveryRemaining:u?.twoFactorRecovery?.length||0});
+}));
+async function passwordOK(u,password){return typeof password==='string'&&Buffer.byteLength(password,'utf8')<=72&&await bcrypt.compare(password,u.passwordHash);}
+router.post('/2fa/setup',requireAuth,factorLimiter,h(async(req,res)=>{
+ const u=await User.findById(req.user._id);
+ if(!u||!await passwordOK(u,req.body.password))return res.status(400).json({error:'Kontrollera ditt lösenord.'});
+ if(u.twoFactorEnabled)return res.status(409).json({error:'Tvåstegsverifiering är redan aktiverad.'});
+ const secret=totp.secret(),uri=totp.uri(secret,u.email),pending=totp.seal(secret,u._id);
+ const svg=await QRCode.toString(uri,{type:'svg',margin:4,errorCorrectionLevel:'M'});
+ const update=await User.updateOne({...versionFilter(u),twoFactorEnabled:{$ne:true}},{$set:{twoFactorPending:pending,twoFactorPendingSid:req.session.sid,twoFactorPendingExpires:new Date(Date.now()+10*60000)}});
+ if(!update.matchedCount)return res.status(409).json({error:'Kontot ändrades. Börja om.'});
+ res.json({secret,uri,qr:'data:image/svg+xml;base64,'+Buffer.from(svg).toString('base64')});
+}));
+router.post('/2fa/enable',requireAuth,factorLimiter,h(async(req,res)=>{
+ const u=await User.findById(req.user._id).select(factorFields);
+ if(!u||u.twoFactorEnabled||u.twoFactorPendingSid!==req.session.sid||!u.twoFactorPending||!u.twoFactorPendingExpires||u.twoFactorPendingExpires<=new Date())return res.status(400).json({error:'Installationen har gått ut. Börja om.'});
+ if(!await passwordOK(u,req.body.password))return res.status(400).json({error:'Kontrollera ditt lösenord.'});
+ const step=totp.verify(totp.unseal(u.twoFactorPending,u._id),req.body.code);
+ if(step===null)return res.status(400).json({error:'Koden är felaktig. Kontrollera tiden på din enhet.'});
+ const recovery=totp.recoveryCodes();
+ const fresh=await User.findOneAndUpdate({...versionFilter(u),twoFactorEnabled:{$ne:true},twoFactorPending:u.twoFactorPending,twoFactorPendingSid:req.session.sid,twoFactorPendingExpires:{$gt:new Date()}},{$set:{twoFactorEnabled:true,twoFactorSecret:u.twoFactorPending,twoFactorLastStep:step,twoFactorRecovery:recovery.map(totp.recoveryDigest)},$unset:{twoFactorPending:1,twoFactorPendingSid:1,twoFactorPendingExpires:1,twoFactorAttemptWindow:1,twoFactorAttempts:1},$inc:{authVersion:1}},{new:true});
+ if(!fresh)return res.status(409).json({error:'Installationen ändrades. Börja om.'});
+ await Session.deleteMany({userId:u._id,version:{$ne:fresh.authVersion}});
+ await signIn(req,res,fresh,{recoveryCodes:recovery});
+}));
+router.post('/2fa/disable',requireAuth,factorLimiter,h(async(req,res)=>{
+ const u=await User.findById(req.user._id).select(factorFields);
+ if(!u||!u.twoFactorEnabled||!await passwordOK(u,req.body.password))return res.status(400).json({error:'Kontrollera lösenordet och att tvåstegsverifiering är aktiverad.'});
+ if(!await consumeFactor(u,req.body.code))return res.status(400).json({error:'Koden är felaktig eller har redan använts.'});
+ const fresh=await User.findOneAndUpdate({...versionFilter(u),twoFactorEnabled:true,twoFactorSecret:u.twoFactorSecret},{$set:{twoFactorEnabled:false},$unset:{twoFactorSecret:1,twoFactorRecovery:1,twoFactorLastStep:1,twoFactorPending:1,twoFactorPendingSid:1,twoFactorPendingExpires:1,twoFactorAttemptWindow:1,twoFactorAttempts:1},$inc:{authVersion:1}},{new:true});
+ if(!fresh)return res.status(409).json({error:'Kontot ändrades. Försök igen.'});
+ await Session.deleteMany({userId:u._id,version:{$ne:fresh.authVersion}});
+ await signIn(req,res,fresh);
 }));
 router.post('/logout',h(async(req,res)=>{
   await getUser(req);
@@ -109,9 +182,11 @@ router.delete('/sessions/:id',requireAuth,h(async(req,res)=>{
   const current=String(s._id)===String(req.session._id);if(current)res.clearCookie('token',cookieOptions());res.json({ok:true,current});
 }));
 router.put('/password',requireAuth,limiter,h(async(req,res)=>{
-  const u=await User.findById(req.user._id);
-  if(!u||!validPassword(req.body.password)||!await bcrypt.compare(String(req.body.currentPassword||''),u.passwordHash))return res.status(400).json({error:'Kontrollera nuvarande och nytt lösenord.'});
-  await User.updateOne({_id:u._id},{$set:{passwordHash:await bcrypt.hash(req.body.password,12)},$inc:{authVersion:1}});
+  const u=await User.findById(req.user._id).select(factorFields);
+  if(!u||!validPassword(req.body.password)||!await passwordOK(u,req.body.currentPassword))return res.status(400).json({error:'Kontrollera nuvarande och nytt lösenord.'});
+  if(u.twoFactorEnabled&&!await consumeFactor(u,req.body.code))return res.status(400).json({error:'Ange en giltig verifieringskod eller reservkod.'});
+  const write=await User.updateOne(versionFilter(u),{$set:{passwordHash:await bcrypt.hash(req.body.password,12)},$unset:{twoFactorPending:1,twoFactorPendingSid:1,twoFactorPendingExpires:1},$inc:{authVersion:1}});
+  if(!write.matchedCount)return res.status(409).json({error:'Kontot ändrades. Försök igen.'});
   await Session.deleteMany({userId:u._id});res.clearCookie('token',cookieOptions());res.json({ok:true});
 }));
 router.get('/analytics',requireAuth,h(async(req,res)=>{

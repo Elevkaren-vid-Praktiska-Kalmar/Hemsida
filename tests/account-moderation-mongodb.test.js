@@ -9,6 +9,8 @@ test('real Express + MongoDB: report sanctions, atomic three-warning ban, privat
  const seed=require.resolve('../config/seed');require(seed);const oldSeed=require.cache[seed].exports;require.cache[seed].exports=async()=>{};
  let server;
  try{
+  const bcrypt=require('bcryptjs'),totp=require('../utils/totp');
+  const factorUser=await User.create({name:'2FA CI',email:'factor@example.invalid',passwordHash:await bcrypt.hash('test-password-123',4),selfRegistered:true});
   const actor=await User.create({name:'CI Moderator',email:'mod@example.invalid',passwordHash:'test',permissions:{moderation:true,reports:true,comments:true}});
   const chief=await User.create({name:'CI Chief',email:'chief@example.invalid',passwordHash:'test',role:'superadmin'});
   const reportOnly=await User.create({name:'CI Report Reader',email:'report@example.invalid',passwordHash:'test',permissions:{reports:true}});
@@ -24,6 +26,19 @@ test('real Express + MongoDB: report sanctions, atomic three-warning ban, privat
   const app=require('../app')({withSite:false,compress:false});server=app.listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));
   const base='http://127.0.0.1:'+server.address().port;
   const call=async(p,method='GET',body,token)=>{const response=await fetch(base+p,{method,headers:{...(token?{Cookie:token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};};
+  const factorToken=await cookie(factorUser);
+  const setup=await call('/api/auth/2fa/setup','POST',{password:'test-password-123'},factorToken);assert.equal(setup.status,200,JSON.stringify(setup.body));assert.ok(setup.body.qr.startsWith('data:image/svg+xml;base64,'));
+  const step=Math.floor(Date.now()/30000),code=totp.codeAt(setup.body.secret,step);assert.equal((await call('/api/auth/2fa/enable','POST',{password:'test-password-123',code:'invalid'},factorToken)).status,400);
+  const enabled=await call('/api/auth/2fa/enable','POST',{password:'test-password-123',code},factorToken);assert.equal(enabled.status,200,JSON.stringify(enabled.body));assert.equal(enabled.body.recoveryCodes.length,8);
+  assert.equal((await call('/api/auth/me','GET',undefined,factorToken)).status,401);
+  const login=await call('/api/auth/login','POST',{email:factorUser.email,password:'test-password-123'});assert.equal(login.body.twoFactorRequired,true);assert.ok(login.body.challenge);assert.equal((await call('/api/auth/me','GET',undefined,'token='+login.body.challenge)).status,401);
+  const verifyFactor=c=>call('/api/auth/login/2fa','POST',{challenge:login.body.challenge,code:c});
+  assert.equal((await verifyFactor(code)).status,400);
+  const next=totp.codeAt(setup.body.secret,step+1);assert.equal((await verifyFactor(next)).status,200);assert.equal((await verifyFactor(next)).status,400);
+  assert.equal((await verifyFactor(enabled.body.recoveryCodes[0])).status,200);assert.equal((await verifyFactor(enabled.body.recoveryCodes[0])).status,400);
+  const fuser=await User.findById(factorUser._id).select('+twoFactorSecret +twoFactorRecovery');assert.notEqual(fuser.twoFactorSecret,setup.body.secret);assert.equal(fuser.twoFactorRecovery.length,7);
+  const freshFactorToken=await cookie(fuser);assert.equal((await call('/api/auth/2fa/disable','POST',{password:'test-password-123',code:enabled.body.recoveryCodes[1]},freshFactorToken)).status,200);
+  assert.equal((await call('/api/auth/login','POST',{email:factorUser.email,password:'test-password-123'})).body.ok,true);
   const action=(r,body,token=staff)=>call('/api/admin/moderation/reports/'+r._id,'POST',body,token);
   const own=()=>call('/api/auth/account-status','GET',undefined,student);
   const decision=(c,action,reason='Reviewed carefully')=>call('/api/admin/moderation/users/'+target._id+'/cases/'+c.id+'/review','POST',{action,reason},staff);

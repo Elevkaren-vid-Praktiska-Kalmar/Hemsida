@@ -63,3 +63,8 @@ Upphovsrätten till originalkod och originaldesign som skapats av Florian König
 <div align="center">
   <sub>Skapad med engagemang för eleverna på Praktiska Gymnasiet Kalmar.</sub>
 </div>
+
+
+### Tvåstegsverifiering (TOTP)
+
+Frivilligt skydd för alla konton, även administratörer, via Profil → Säkerhet. Standard TOTP (SHA-1, 6 siffror, 30 sekunder); QR-koden genereras lokalt utan externa API:er. Vid aktivering visas åtta engångsreservkoder. Spara dessa separat. TOTP-nycklar krypteras med en domänseparerad nyckel härledd från den befintliga JWT_SECRET. Behåll den stabil: vid rotation kan befintliga TOTP-nycklar inte längre dekrypteras; användare behöver då lösenord och en reservkod för att avaktivera och konfigurera 2FA igen. Förlorad app och samtliga reservkoder kräver ett separat, verifierat återställningsförfarande; lösenordsbyte stänger inte av 2FA.
