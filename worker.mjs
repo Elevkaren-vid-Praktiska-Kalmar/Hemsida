@@ -35,7 +35,7 @@ export class MongoDBConnection extends DurableObject {
       return new Response(null,{status:101,webSocket:client});
     }
     const response=await handleAsNodeRequest(API_PORT, request);
-    const vote=/^\/api\/reactions\/vote\/(post|comment|confession)\/([a-f0-9]{24})$/.exec(url.pathname);
+    const vote=/^\/api\/reactions\/vote\/(post|comment|confession|confession-comment)\/([a-f0-9]{24})$/.exec(url.pathname);
     if(request.method==='PUT'&&vote&&response.ok){
       const event=JSON.stringify({key:vote[1]+':'+vote[2]});
       for(const ws of this.reactionContext.getWebSockets('reactions')){try{ws.send(event);}catch{}}
@@ -55,7 +55,7 @@ export default {
     if (isApiRequest(pathname)) {
       // This object holds a connection and transient socket state only. The
       // versioned instance replaces the old HTTP bridge; content stays in Atlas.
-      const id = env.MONGODB_CONNECTION.idFromName("elevkaren-api-v2");
+      const id = env.MONGODB_CONNECTION.idFromName("elevkaren-api-v3");
       const api = env.MONGODB_CONNECTION.get(id);
       return api.fetch(request);
     }

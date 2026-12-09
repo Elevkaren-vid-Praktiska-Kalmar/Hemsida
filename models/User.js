@@ -14,6 +14,7 @@ const PERMISSION_KEYS = Object.freeze([
   'membership',
   'analytics',
   'comments',
+  'reports',
   'avatars',
   'sessions',
 ]);

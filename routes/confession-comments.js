@@ -1,5 +1,6 @@
 const router=require('express').Router();
 const rateLimit=require('express-rate-limit');
+const {Types}=require('mongoose');
 const Confession=require('../models/Confession'),Comment=require('../models/ConfessionComment'),User=require('../models/User');
 const {getUser,requireAuth}=require('../middleware/auth');
 const {h}=require('../utils');
@@ -12,15 +13,19 @@ router.get('/:id/comments',h(async(req,res)=>{
  const id=req.params.id;if(!validId(id)||!await Confession.exists(published(id)))return missing(res);
  const account=await getUser(req);
  const page=Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1));
- const filter={confessionId:id,hidden:false,...(account?{userId:{$ne:account._id}}:{})};
- const [rows,own,total]=await Promise.all([
-  Comment.find(filter).sort({createdAt:-1,_id:-1}).skip((page-1)*25).limit(26).lean(),
+ const filter={confessionId:new Types.ObjectId(id),hidden:false};
+ const rank=[{$match:filter},{$addFields:{likes:{$size:{$filter:{input:{$objectToArray:{$ifNull:['$reactionVotes',{}]}},as:'vote',cond:{$eq:['$$vote.v','❤️']}}}}}},{$sort:{likes:-1,createdAt:-1,_id:-1}},{$project:{reactionVotes:0}}];
+ const preview=req.query.preview==='1';
+ const [top,rows,own,total]=await Promise.all([
+  Comment.aggregate([...rank,{$limit:1}]),
+  preview?[]:Comment.aggregate([...rank,...(account?[{$match:{userId:{$ne:account._id}}}]:[]),{$skip:(page-1)*25},{$limit:26}]),
   account?Comment.findOne({confessionId:id,userId:account._id}).lean():null,
-  Comment.countDocuments({confessionId:id,hidden:false})
+  Comment.countDocuments(filter)
  ]);
  const comments=await serializeComments(rows.slice(0,25),account);
  const ownComment=own?(await serializeComments([own],account))[0]||null:null;
- res.json({comments,ownComment,total,hasMore:rows.length>25,canReply:!!account&&!own,signedIn:!!account});
+ const topComment=(await serializeComments(top,account))[0]||null;
+ res.json({comments,ownComment,topComment,total,hasMore:rows.length>25,canReply:!!account&&!own,signedIn:!!account});
 }));
 router.post('/:id/comments',requireAuth,limiter,h(async(req,res)=>{
  const id=req.params.id,body=cleanBody(req.body?.body);

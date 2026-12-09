@@ -20,6 +20,7 @@ const { validPassword, canManage, isAdmin, isProtectedAccount } = require('../ut
 const Media = require('../models/Media');
 const Comment=require('../models/Comment');
 const ConfessionComment=require('../models/ConfessionComment');
+const CommentReport=require('../models/CommentReport');
 const {avatarUrl}=require('../utils/accounts');
 const {trashDates,activeMessages,liveTrash}=require('../utils/message-trash');
 
@@ -412,6 +413,7 @@ router.delete(
       await AccountAnalytics.deleteMany({userId:u._id});
       await Comment.deleteMany({userId:u._id});
       await ConfessionComment.deleteMany({userId:u._id});
+      await CommentReport.deleteMany({reporterId:u._id});
     });
     res.json({ ok: true });
   })
@@ -561,18 +563,20 @@ const listPage=req=>Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1));
 router.get('/comments',requirePermission('comments'),h(async(req,res)=>{
   const page=listPage(req);
   const filter=req.query.hidden==='true'?{hidden:true}:req.query.hidden==='false'?{hidden:false}:{};
-  const [rows,total]=await Promise.all([Comment.find(filter).sort({createdAt:-1}).skip((page-1)*40).limit(40).lean(),Comment.countDocuments(filter)]);
-  const [authors,posts]=await Promise.all([User.find({_id:{$in:rows.map(r=>r.userId)}}).select('name schoolClass avatarKey').lean(),Post.find({_id:{$in:rows.map(r=>r.postId)}}).select('title slug').lean()]);
+  const isConfession=req.query.type==='confession',Model=isConfession?ConfessionComment:Comment;
+  const [rows,total]=await Promise.all([Model.find(filter).sort({createdAt:-1}).skip((page-1)*40).limit(40).lean(),Model.countDocuments(filter)]);
+  const [authors,posts]=await Promise.all([User.find({_id:{$in:rows.map(r=>r.userId)}}).select('name schoolClass avatarKey').lean(),isConfession?[]:Post.find({_id:{$in:rows.map(r=>r.postId)}}).select('title slug').lean()]);
   const people=new Map(authors.map(a=>[String(a._id),a])),articles=new Map(posts.map(p=>[String(p._id),p]));
   res.set('Cache-Control','no-store');
   res.json({page,pages:Math.max(1,Math.ceil(total/40)),total,items:rows.map(row=>{
     const a=people.get(String(row.userId)),p=articles.get(String(row.postId));
-    return {id:String(row._id),body:row.body,hidden:row.hidden,createdAt:row.createdAt,author:a?.name||'Borttaget konto',schoolClass:a?.schoolClass||'',avatarUrl:avatarUrl(a),article:p?.title||'Borttagen artikel'};
+    return {id:String(row._id),body:row.body,hidden:row.hidden,createdAt:row.createdAt,author:a?.name||'Borttaget konto',schoolClass:a?.schoolClass||'',avatarUrl:avatarUrl(a),article:isConfession?'Confessions':p?.title||'Borttagen artikel'};
   })});
 }));
 router.patch('/comments/:id',requirePermission('comments'),h(async(req,res)=>{
   if(typeof req.body?.hidden!=='boolean')return res.status(400).json({error:'Ogiltigt val.'});
-  const row=await Comment.findByIdAndUpdate(req.params.id,{$set:{hidden:req.body.hidden}},{new:true});
+  const Model=req.query.type==='confession'?ConfessionComment:Comment;
+  const row=await Model.findByIdAndUpdate(req.params.id,{$set:{hidden:req.body.hidden}},{new:true});
   row?res.json({ok:true}):notFound(res);
 }));
 router.get('/avatars',requirePermission('avatars'),h(async(req,res)=>{

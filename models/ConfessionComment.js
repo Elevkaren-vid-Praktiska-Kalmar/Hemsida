@@ -2,6 +2,7 @@ const mongoose=require('mongoose');
 const schema=new mongoose.Schema({
  confessionId:{type:mongoose.Schema.Types.ObjectId,required:true},
  userId:{type:mongoose.Schema.Types.ObjectId,required:true,index:true},
+ reactionVotes:{type:Map,of:String,select:false,default:undefined},
  body:{type:String,required:true,trim:true,maxlength:1000},
  hidden:{type:Boolean,default:false}
 },{timestamps:true});
