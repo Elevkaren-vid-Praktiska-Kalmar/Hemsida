@@ -25,7 +25,9 @@ function replies(c){
  }
  function announce(text){message.textContent=panel.hidden?'':text;feedback.textContent=panel.hidden?text:'';}
  async function buildComposer(data){
-  composer.replaceChildren();
+  // A background response must not erase a reply the visitor has started typing.
+  if(data.signedIn&&data.canReply&&!data.ownComment&&wantReply&&composer.querySelector('form')){composer.hidden=false;return;}
+  composer.replaceChildren();composer.hidden=true;
   if(!data.signedIn){composer.hidden=true;if(wantReply)window.commentActions.login(toggle);return;}
   if(data.ownComment){composer.hidden=!wantReply&&data.ownComment.hidden;composer.append(el('p','Du har redan svarat. Du kan ha en kommentar per confession.','reply-limit'),commentRow(data.ownComment));return;}
   if(!data.canReply||!wantReply)return;composer.hidden=false;
@@ -36,11 +38,12 @@ function replies(c){
   form.onsubmit=async e=>{e.preventDefault();if(saving||!form.reportValidity())return;saving=true;submit.disabled=true;message.textContent='Skickar…';try{await accountApi.request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:field.value,publicConfirmed:check.checked})});await load(true);message.textContent='Din kommentar har publicerats.';}catch(error){if(error.status===409){await load(true);message.textContent=error.message;}else message.textContent=error.status===401?'Du måste logga in igen för att svara.':error.message;}finally{saving=false;submit.disabled=false;}};
  }
  async function load(reset){
-  if(loading)return;loading=true;loadMore.disabled=true;const next=reset?1:page+1;message.textContent='Laddar kommentarer…';
+  if(loading){await loading;if(reset)return load(true);return;}
+  let finish;loading=new Promise(resolve=>{finish=resolve;});loadMore.disabled=true;const next=reset?1:page+1;message.textContent='Laddar kommentarer…';
   try{const data=await accountApi.request(url+'?page='+next);signedIn=data.signedIn;applyPreview(data);if(reset){await buildComposer(data);rows.replaceChildren();}page=next;for(const comment of data.comments)rows.append(commentRow(comment));loaded=true;counter.textContent='Svara';toggle.setAttribute('aria-label',data.total?'Svara · '+data.total+' kommentarer':'Svara');loadMore.hidden=!data.hasMore;message.textContent=data.total?'':'Inga offentliga kommentarer ännu.';preview.hidden=!panel.hidden;
-  }catch(error){message.textContent=error.message;loadMore.hidden=false;loadMore.textContent='Försök igen';}finally{loading=false;loadMore.disabled=false;}
+  }catch(error){message.textContent=error.message;loadMore.hidden=false;loadMore.textContent='Försök igen';}finally{loading=false;loadMore.disabled=false;finish();}
  }
- function updateExpand(){const remaining=Math.max(0,(previewData?.total||0)-(previewData?.topComment?1:0));expand.hidden=!panel.hidden||remaining===0;expand.textContent='Visa '+remaining+' svar till';expand.setAttribute('aria-expanded','false');collapse.hidden=panel.hidden;}
+ function updateExpand(){const remaining=Math.max(0,(previewData?.total||0)-1);expand.hidden=!panel.hidden||remaining===0;expand.textContent='Visa '+remaining+' svar till';expand.setAttribute('aria-expanded','false');collapse.hidden=panel.hidden;}
  function applyPreview(data){
   previewData=data;signedIn=data.signedIn;const key=JSON.stringify([data.signedIn,data.topComment?.id,data.topComment?.body,data.topComment?.author,data.topComment?.own]);
   if(preview.dataset.key!==key){preview.dataset.key=key;preview.replaceChildren();if(data.topComment){preview.append(el('small','Mest gillade kommentaren','reply-preview-label'),commentRow(data.topComment));}}
@@ -54,8 +57,8 @@ function replies(c){
   if(loading)return;feedback.textContent='';wantReply=reply;panel.hidden=false;toggle.setAttribute('aria-expanded','true');updateExpand();composer.hidden=!reply;
   // Render the reply form using the already-loaded preview, without waiting on the list.
   if(reply&&previewData){await buildComposer(previewData);composer.querySelector('textarea')?.focus();}
-  if(!loaded){await load(true);}else{if(!reply)await buildComposer(previewData||{});preview.hidden=true;}
-  if(reply)composer.querySelector('textarea')?.focus();
+  if(!loaded){await load(true);}else{if(!reply)await buildComposer(previewData||{});preview.hidden= !panel.hidden;}
+  if(reply&&!panel.hidden)composer.querySelector('textarea')?.focus();
  }
  toggle.onclick=async()=>{try{const account=await getProfile();if(!account){window.commentActions.login(toggle);return;}if(!panel.hidden&&wantReply){closePanel();return;}await showAll(true);}catch(error){feedback.textContent=error.message;}};
  function closePanel(){panel.hidden=true;preview.hidden=false;toggle.setAttribute('aria-expanded','false');updateExpand();}
