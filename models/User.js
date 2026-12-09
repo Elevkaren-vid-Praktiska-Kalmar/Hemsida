@@ -37,6 +37,8 @@ const schema = new mongoose.Schema(
     personalAnalytics: { type: Boolean, default: false },
     analyticsConsentAt: {type: Date, default: null},
     authVersion: { type: Number, default: 0 },
+    securityKeyCount:{type:Number,default:0,min:0,max:10},
+    securityKeys:{type:[new mongoose.Schema({id:{type:String,required:true},publicKey:{type:String,required:true},counter:{type:Number,required:true},name:{type:String,required:true,maxlength:60},createdAt:{type:Date,required:true},lastUsedAt:Date,transports:[String],backedUp:Boolean},{_id:false})],select:false,default:undefined},
     twoFactorEnabled:{type:Boolean,default:false},
     twoFactorSecret:{type:String,select:false},
     twoFactorPending:{type:String,select:false},
