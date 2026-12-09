@@ -4,6 +4,7 @@ const Comment=require('../models/ConfessionComment');
 const {validId,serializeComments}=require('../utils/confession-comments');
 const {requirePermission}=require('../middleware/auth');
 const {h}=require('../utils');
+const {setCommentVisibility}=require('../utils/account-moderation');
 const {monthKey,validMonth,textInput,serialize}=require('../utils/confessions');
 const missing=res=>res.status(404).json({error:'Texten hittades inte eller har redan behandlats.'});
 router.use(requirePermission('confessions'));
@@ -35,12 +36,12 @@ router.delete('/:id',h(async(req,res)=>{
 router.get('/:id/comments',h(async(req,res)=>{
  if(!validId(req.params.id)||!await Confession.exists({_id:req.params.id,status:'published'}))return missing(res);
  const page=Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1)),filter={confessionId:req.params.id};
- const [rows,total]=await Promise.all([Comment.find(filter).sort({createdAt:-1,_id:-1}).skip((page-1)*25).limit(25).lean(),Comment.countDocuments(filter)]);
+ const [rows,total]=await Promise.all([Comment.find(filter).select('+moderationCaseId').sort({createdAt:-1,_id:-1}).skip((page-1)*25).limit(25).lean(),Comment.countDocuments(filter)]);
  res.json({items:await serializeComments(rows,null,true),page,pages:Math.max(1,Math.ceil(total/25)),total});
 }));
 router.patch('/:id/comments/:commentId',h(async(req,res)=>{
  if(!validId(req.params.id)||!validId(req.params.commentId)||!req.is('application/json')||typeof req.body?.hidden!=='boolean')return res.status(400).json({error:'Ogiltig åtgärd.'});
  if(!await Confession.exists({_id:req.params.id,status:'published'}))return missing(res);
- const row=await Comment.findOneAndUpdate({_id:req.params.commentId,confessionId:req.params.id,...(req.body.hidden?{}:{moderationCaseId:null})},{$set:{hidden:req.body.hidden}},{new:true});if(!row)return missing(res);res.json({ok:true});
+ await setCommentVisibility(Comment,{_id:req.params.commentId,confessionId:req.params.id},req.user,req.body.hidden,req.body.reason,'confession');res.json({ok:true});
 }));
 module.exports=router;

@@ -2,17 +2,23 @@
 const {Types}=require('mongoose');
 const User=require('../models/User');
 const {isAdmin,isProtectedAccount}=require('./accounts');
+const {hasPermission}=require('../middleware/auth');
 const {active,summarize}=require('./moderation-state');
 const id=()=>String(new Types.ObjectId());
 const validId=value=>typeof value==='string'&&/^[a-f0-9]{24}$/i.test(value);
 function error(status,message){return Object.assign(new Error(message),{status});}
 function clean(value,min,max){return typeof value==='string'&&value.trim().length>=min&&value.trim().length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)?value.trim():null;}
-function assertTarget(u){if(!u)throw error(404,'Kontot hittades inte.');if(isAdmin(u)||isProtectedAccount(u))throw error(403,'Administratörskonton kan inte modereras här.');}
+function canDisciplineAccount(actor,target){
+ if(!actor||!target||!hasPermission(actor,'moderation')||isProtectedAccount(target)||String(actor._id)===String(target._id))return false;
+ if(!isAdmin(target))return true;
+ return hasPermission(actor,'admin_manage')&&User.PERMISSION_KEYS.every(k=>target.permissions?.[k]!==true||hasPermission(actor,k));
+}
+function assertTarget(u,actor){if(!u)throw error(404,'Kontot hittades inte.');if(!canDisciplineAccount(actor,u))throw error(403,'Du har inte behörighet att moderera detta konto.');}
 const projection={name:1,email:1,schoolClass:1,avatarKey:1,role:1,permissions:1,selfRegistered:1,moderationVersion:1,moderationCases:1,moderationState:1};
 const readUser=userId=>User.findById(userId).select(projection).lean();
 async function mutate(userId,change,staff=false){
  for(let attempt=0;attempt<5;attempt++){
-  const u=await readUser(userId);if(!u)throw error(404,'Kontot hittades inte.');if(staff)assertTarget(u);
+  const u=await readUser(userId);if(!u)throw error(404,'Kontot hittades inte.');if(staff)assertTarget(u,staff);
   const cases=u.moderationCases||[],now=new Date(),result=change(cases,u,now);
   if(result?.unchanged)return {cases,state:summarize(cases,now),result};
   const version=u.moderationVersion||0,filter={_id:u._id,...(version===0?{$or:[{moderationVersion:0},{moderationVersion:{$exists:false}}]}:{moderationVersion:version})};
@@ -47,7 +53,7 @@ async function issue(userId,actor,source,input){
   if(warning&&summarize(cases,now).warningCount>=3&&!cases.some(c=>c.type==='ban'&&active(c,now)))add('ban',{automatic:true,triggerCaseId:warning.id,reason:'Automatisk kontoavstängning efter tre aktiva kontovarningar.'});
   if(!issued.length)throw error(409,'Kontot är redan avstängt.');
   return {issued};
- },true);
+ },actor);
 }
 async function appeal(userId,caseId,body){
  const reason=clean(body,5,1500);if(!reason)throw error(400,'Skriv en överklagan på 5–1500 tecken.');
@@ -69,7 +75,24 @@ async function review(userId,caseId,actor,action,body){
    if(c.type==='warning'&&summarize(cases,now).warningCount<3)for(const b of cases.filter(x=>x.type==='ban'&&x.automatic&&active(x,now)))revoke(b);
   }
   return {restored};
- },true);
+ },actor);
 }
 function ownCase(c){return {id:c.id,type:c.type,reason:c.reason,createdAt:c.createdAt,until:c.until||null,automatic:!!c.automatic,active:active(c),revokedAt:c.revokedAt||null,revocationReason:c.revocationReason||'',commentType:c.commentType,commentBody:c.commentBody||'',appeal:c.appeal?{body:c.appeal.body,status:c.appeal.status,submittedAt:c.appeal.submittedAt,decidedAt:c.appeal.decidedAt||null,decisionReason:c.appeal.decisionReason||''}:null};}
-module.exports={readUser,assertTarget,validId,error,clean,parseIssue,issue,appeal,review,ownCase};
+// Restore the actual comment and revoke only the associated removal decision.
+async function setCommentVisibility(Model,filter,actor,hidden,reason,type){
+ const row=await Model.findOne(filter).select('userId hidden +moderationCaseId').lean();
+ if(!row)throw error(404,'Kommentaren finns inte längre och kan inte återställas.');
+ if(hidden||!row.moderationCaseId){
+  const result=await Model.updateOne({...filter,...(hidden?{}:{moderationCaseId:null})},{$set:{hidden}});
+  if(!result.matchedCount)throw error(409,'Kommentaren ändrades samtidigt. Ladda om och försök igen.');
+  return;
+ }
+ if(!hasPermission(actor,'comments')||!hasPermission(actor,'moderation'))throw error(403,'Återställning av ett modereringsbeslut kräver både kommentars- och modereringsbehörighet.');
+ const user=await readUser(row.userId);assertTarget(user,actor);
+ const c=(user.moderationCases||[]).find(x=>x.id===row.moderationCaseId&&x.type==='removal'&&x.commentId===String(row._id)&&x.commentType===type);
+ if(!c)throw error(409,'Kommentaren har ett modereringsbeslut som inte kunde hittas. Kontakta huvudadministratören.');
+ await review(row.userId,c.id,actor,'revoke',reason);
+ const result=await Model.updateOne({...filter,moderationCaseId:c.id},{$set:{hidden:false},$unset:{moderationCaseId:1}});
+ if(!result.matchedCount&&!await Model.exists({...filter,hidden:false,moderationCaseId:null}))throw error(409,'Kommentaren ändrades samtidigt. Ladda om och försök igen.');
+}
+module.exports={readUser,assertTarget,canDisciplineAccount,validId,error,clean,parseIssue,issue,appeal,review,ownCase,setCommentVisibility};

@@ -22,10 +22,11 @@ const Comment=require('../models/Comment');
 const ConfessionComment=require('../models/ConfessionComment');
 const CommentReport=require('../models/CommentReport');
 const {avatarUrl}=require('../utils/accounts');
+const {setCommentVisibility,validId:validModerationId}=require('../utils/account-moderation');
 const {trashDates,activeMessages,liveTrash}=require('../utils/message-trash');
 
 router.use(requireAuth);
-router.use((req,res,next)=>isAdmin(req.user)?next():res.status(403).json({error:'Du saknar administratörsbehörighet.'}));
+router.use((req,res,next)=>isAdmin(req.user)&&!req.user.moderationState?.banned?next():res.status(403).json({error:'Du saknar administratörsbehörighet.'}));
 router.use('/gallery',require('./gallery-admin'));
 
 const notFound = (res) => res.status(404).json({ error: 'Hittades inte.' });
@@ -564,20 +565,19 @@ router.get('/comments',requirePermission('comments'),h(async(req,res)=>{
   const page=listPage(req);
   const filter=req.query.hidden==='true'?{hidden:true}:req.query.hidden==='false'?{hidden:false}:{};
   const isConfession=req.query.type==='confession',Model=isConfession?ConfessionComment:Comment;
-  const [rows,total]=await Promise.all([Model.find(filter).sort({createdAt:-1}).skip((page-1)*40).limit(40).lean(),Model.countDocuments(filter)]);
+  const [rows,total]=await Promise.all([Model.find(filter).select('+moderationCaseId').sort({createdAt:-1}).skip((page-1)*40).limit(40).lean(),Model.countDocuments(filter)]);
   const [authors,posts]=await Promise.all([User.find({_id:{$in:rows.map(r=>r.userId)}}).select('name schoolClass avatarKey').lean(),isConfession?[]:Post.find({_id:{$in:rows.map(r=>r.postId)}}).select('title slug').lean()]);
   const people=new Map(authors.map(a=>[String(a._id),a])),articles=new Map(posts.map(p=>[String(p._id),p]));
   res.set('Cache-Control','no-store');
   res.json({page,pages:Math.max(1,Math.ceil(total/40)),total,items:rows.map(row=>{
     const a=people.get(String(row.userId)),p=articles.get(String(row.postId));
-    return {id:String(row._id),body:row.body,hidden:row.hidden,createdAt:row.createdAt,author:a?.name||'Borttaget konto',schoolClass:a?.schoolClass||'',avatarUrl:avatarUrl(a),article:isConfession?'Confessions':p?.title||'Borttagen artikel'};
+    return {id:String(row._id),body:row.body,hidden:row.hidden,decisionRemoval:!!row.moderationCaseId,createdAt:row.createdAt,author:a?.name||'Borttaget konto',schoolClass:a?.schoolClass||'',avatarUrl:avatarUrl(a),article:isConfession?'Confessions':p?.title||'Borttagen artikel'};
   })});
 }));
 router.patch('/comments/:id',requirePermission('comments'),h(async(req,res)=>{
-  if(typeof req.body?.hidden!=='boolean')return res.status(400).json({error:'Ogiltigt val.'});
-  const Model=req.query.type==='confession'?ConfessionComment:Comment;
-  const row=await Model.findOneAndUpdate({_id:req.params.id,...(req.body.hidden?{}:{moderationCaseId:null})},{$set:{hidden:req.body.hidden}},{new:true});
-  row?res.json({ok:true}):notFound(res);
+  if(!validModerationId(req.params.id)||!req.is('application/json')||req.get('sec-fetch-site')==='cross-site'||typeof req.body?.hidden!=='boolean')return res.status(400).json({error:'Ogiltigt val.'});
+  const type=req.query.type==='confession'?'confession':'news',Model=type==='confession'?ConfessionComment:Comment;
+  await setCommentVisibility(Model,{_id:req.params.id},req.user,req.body.hidden,req.body.reason,type);res.json({ok:true});
 }));
 router.get('/avatars',requirePermission('avatars'),h(async(req,res)=>{
   const page=listPage(req);
