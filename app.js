@@ -9,20 +9,15 @@ const seed = require('./config/seed');
 const { authPage, requireAuth } = require('./middleware/auth');
 
 let ready = null;
-function ensureReady() {
-  if (!ready) {
-    ready = (async () => {
-      for (const key of ['MONGODB_URI', 'JWT_SECRET']) {
-        if (!process.env[key]) throw Object.assign(new Error(`Servern saknar miljövariabeln ${key}.`), { userFacing: true });
-      }
-      await connectDB();
-      await seed();
-    })().catch((e) => {
-      ready = null;
-      throw e;
-    });
+async function ensureReady() {
+  for (const key of ['MONGODB_URI', 'JWT_SECRET']) {
+    if (!process.env[key]) throw Object.assign(new Error(`Servern saknar miljövariabeln ${key}.`), { userFacing: true });
   }
-  return ready;
+  await connectDB();
+  // Seed once, but check connectivity on every request. This is a no-op
+  // while connected and shares an in-flight reconnect during a disconnect.
+  if (!ready) ready = Promise.resolve().then(seed).catch(e=>{ready=null;throw e;});
+  await ready;
 }
 
 module.exports = function create({ withSite = false, compress = true, env = process.env } = {}) {
@@ -57,11 +52,12 @@ module.exports = function create({ withSite = false, compress = true, env = proc
   // --- API (ansluter till databasen vid behov) ---
   app.use('/api', async (req, res, next) => {
     res.set('X-API-Revision','reactions-v1');
+    res.set('Cache-Control','no-store');
     try {
       await ensureReady();
       next();
     } catch (e) {
-      console.error('Databasfel:', e.message);
+      console.error('Database unavailable:', e.name, typeof e.code==='number'?e.code:'');
       res.status(503).json({
         error: e.userFacing ? e.message : 'Kunde inte ansluta till databasen. Kontrollera MONGODB_URI och att MongoDB Atlas tillåter anslutningar (Network Access).',
       });
@@ -95,7 +91,7 @@ module.exports = function create({ withSite = false, compress = true, env = proc
 
   // --- Felhantering ---
   app.use((err, req, res, next) => {
-    let status = err.status || 500;
+    let status = Number.isInteger(err.status)&&err.status>=400&&err.status<=599?err.status:500;
     let message = err.message;
     if (err.name === 'MulterError') {
       status = 400;
@@ -110,7 +106,7 @@ module.exports = function create({ withSite = false, compress = true, env = proc
       status = 400;
       message = 'Ogiltig begäran.';
     } else if (status === 500) {
-      console.error(err);
+      console.error('API failure', req.method, err.name, typeof err.code==='number'?err.code:'');
       message = 'Ett serverfel inträffade.';
     }
     if (req.path.startsWith('/api')) return res.status(status).json({ error: message });

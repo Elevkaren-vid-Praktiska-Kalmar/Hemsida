@@ -24,4 +24,7 @@
   Cache-Control: no-store
 
 /js/*
-  Cache-Control: no-cache
+  Cache-Control: no-cache, must-revalidate
+
+/*.html
+  Cache-Control: no-store

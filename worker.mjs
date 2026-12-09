@@ -55,9 +55,15 @@ export default {
     if (isApiRequest(pathname)) {
       // This object holds a connection and transient socket state only. The
       // versioned instance replaces the old HTTP bridge; content stays in Atlas.
-      const id = env.MONGODB_CONNECTION.idFromName("elevkaren-api-v6");
-      const api = env.MONGODB_CONNECTION.get(id);
-      return api.fetch(request);
+      try {
+        const id = env.MONGODB_CONNECTION.idFromName("elevkaren-api-v7");
+        const api = env.MONGODB_CONNECTION.get(id);
+        return await api.fetch(request);
+      } catch (error) {
+        // Do not retry writes automatically; a request may already have committed.
+        console.error('API bridge unavailable', error?.name || 'Error');
+        return Response.json({error:'Servern är tillfälligt otillgänglig. Försök igen om en stund.'},{status:503,headers:{'Cache-Control':'no-store','Retry-After':'5'}});
+      }
     }
 
     // Serve canonical pages from exact files, without an asset-layer redirect.

@@ -15,9 +15,10 @@ module.exports = function connectDB() {
         maxPoolSize: 1,
       })
       .then(() => console.log('✔ Ansluten till MongoDB Atlas'))
-      .catch((e) => {
+      .finally(() => {
+        // A fulfilled promise is not a permanent guarantee of connectivity.
+        // On a later disconnect, allow Mongoose to establish a fresh connection.
         connecting = null;
-        throw e;
       });
   }
   return connecting;
