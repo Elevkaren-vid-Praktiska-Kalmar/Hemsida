@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),form=$('confession-form'),input=$('confe
 let page=0,month='',busy=false;
 const el=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value||'';if(cls)n.className=cls;return n;};
 function period(key){const [y,m]=key.split('-').map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate(),name=new Intl.DateTimeFormat('sv-SE',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,15)));return '1–'+last+' '+name+' '+y;}
-function render(c){const card=el('article','','confession-card'),top=el('div','','confession-card-top'),time=el('time',new Date(c.publishedAt).toLocaleDateString('sv-SE',{day:'numeric',month:'long',timeZone:'Europe/Stockholm'}));time.dateTime=c.publishedAt;top.append(el('span','❝','confession-quote'),el('span','Anonym confession','confession-anon'),time);card.append(top,el('p',c.body,'confession-body'));return card;}
+function render(c){const card=el('article','','confession-card'),top=el('div','','confession-card-top'),time=el('time',new Date(c.publishedAt).toLocaleDateString('sv-SE',{day:'numeric',month:'long',timeZone:'Europe/Stockholm'}));time.dateTime=c.publishedAt;top.append(el('span','❝','confession-quote'),el('span','Anonym confession','confession-anon'),time);const reactions=el('div','','confession-reactions');reactions.dataset.reactionType='confession';reactions.dataset.reactionId=c.id;card.append(top,el('p',c.body,'confession-body'),reactions);return card;}
 async function load(reset=false){
  if(busy)return;busy=true;select.disabled=true;more.disabled=true;status.textContent='Laddar texter…';
  const next=reset?1:page+1;try{const data=await accountApi.request('/api/confessions?page='+next+(month?'&month='+encodeURIComponent(month):''),{credentials:'omit'});

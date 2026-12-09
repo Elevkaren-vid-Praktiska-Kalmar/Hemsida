@@ -340,13 +340,13 @@
 
   /* ---------- Renderare ---------- */
   const postCard = (p) => `
-    <a class="card-news reveal" href="/nyheter/${esc(p.slug)}">
+    <article class="card-news reveal"><a class="news-card-link" href="/nyheter/${esc(p.slug)}">
       <div class="card-news__img">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : `<img class="ph" src="/images/logo-256.png" alt="">`}</div>
       <div class="card-news__body">
         <div class="meta"><span>${esc(p.category)}</span><time datetime="${esc(p.publishedAt)}">${fmt(p.publishedAt)}</time></div>
         <h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p><span class="more">Läs mer →</span>
       </div>
-    </a>`;
+    </a><div class="news-card-reactions" data-reaction-type="post" data-reaction-id="${esc(p._id)}"></div></article>`;
   const person = (m) => `
     <article class="person reveal">
       <div class="person__img"><img src="${esc(m.image || '/images/placeholder-person.svg')}" alt="${esc(m.name)}" loading="lazy"></div>
@@ -423,6 +423,7 @@
           </div></section>
           ${p.image ? `<img class="article-cover" src="${esc(p.image)}" alt="">` : ''}
           <div class="article-body">${p.content}</div>
+          <div class="article-reactions"><h2>Vad tycker du?</h2><div data-reaction-type="post" data-reaction-id="${esc(p._id)}"></div></div>
           <div class="article-foot"><a class="btn btn-outline-dark" href="/nyheter.html">← Alla nyheter</a></div>`;
         if(typeof window.initArticleComments==='function')window.initArticleComments(p.slug,account);
         const { posts } = await api('/api/posts?limit=4');

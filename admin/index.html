@@ -7,35 +7,35 @@
 <title>Adminpanel – Elevkåren</title>
 <link rel="icon" type="image/png" href="/images/logo-64.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap">
-<script src="/js/theme.js?v=8"></script><link rel="stylesheet" href="/admin/admin.css?v=9">
+<script src="/js/theme.js?v=8"></script><link rel="stylesheet" href="/admin/admin.css?v=10">
 </head>
 <body>
 <div class="shell">
   <aside class="side" id="side">
     <a class="side-brand" href="#dashboard"><img src="/images/logo-64.png" alt="" width="40" height="40"><span>Elevkåren<small>Adminpanel</small></span></a>
     <nav>
-      <a href="#dashboard" data-nav="dashboard" data-permission="dashboard">▦ <span>Översikt</span></a>
-      <a href="#posts" data-nav="posts" data-permission="posts">✎ <span>Nyheter</span></a>
-      <a href="#gallery" data-nav="gallery" data-permission="gallery">▧ <span>Galleri</span></a>
-      <a href="#confessions" data-nav="confessions" data-permission="confessions">❝ <span>Confessions</span></a>
-      <a href="#board" data-nav="board" data-permission="board">☺ <span>Styrelsehantering</span></a>
-      <a href="#messages" data-nav="messages" data-permission="messages">✉ <span>Meddelanden</span><em id="badge" hidden></em></a>
-      <a href="#membership" data-nav="membership" data-permission="membership">♧ <span>Medlemsregistrering</span></a>
-      <a href="#analytics" data-nav="analytics" data-permission="analytics">◷ <span>Webbplatsstatistik</span></a>
-      <a href="#users" data-nav="users" data-permission="users">⚿ <span>Användarhantering</span></a>
-      <a href="#comments" data-nav="comments" data-permission="comments">☏ <span>Kommentarer</span></a>
-      <a href="#avatars" data-nav="avatars" data-permission="avatars">◉ <span>Profilbilder</span></a>
-      <a href="#sessions" data-nav="sessions" data-permission="sessions">▣ <span>Inloggade sessioner</span></a>
-      <a href="#settings" data-nav="settings" data-permission="settings">⚙ <span>Inställningar</span></a>
+      <a href="#dashboard" data-nav="dashboard" data-permission="dashboard"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg><span>Översikt</span></a>
+      <a href="#posts" data-nav="posts" data-permission="posts"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg><span>Nyheter</span></a>
+      <a href="#gallery" data-nav="gallery" data-permission="gallery"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg><span>Galleri</span></a>
+      <a href="#confessions" data-nav="confessions" data-permission="confessions"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.5-4A8 8 0 1 1 20 11.5Z"/><path d="M10 9H8v4h3V9m5 0h-2v4h3V9"/></svg><span>Confessions</span></a>
+      <a href="#board" data-nav="board" data-permission="board"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 20v-2a6 6 0 0 1 12 0v2M3 19v-2a4 4 0 0 1 2-3m16 5v-2a4 4 0 0 0-2-3"/></svg><span>Styrelsehantering</span></a>
+      <a href="#messages" data-nav="messages" data-permission="messages"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Meddelanden</span><em id="badge" hidden></em></a>
+      <a href="#membership" data-nav="membership" data-permission="membership"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 16v-1a3 3 0 0 1 6 0v1m3-6h4m-4 4h4"/></svg><span>Medlemsregistrering</span></a>
+      <a href="#analytics" data-nav="analytics" data-permission="analytics"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v17h17M8 16v-5m5 5V7m5 9V4"/></svg><span>Webbplatsstatistik</span></a>
+      <a href="#users" data-nav="users" data-permission="users"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-14a3 3 0 0 1 0 6m5 8v-2a5 5 0 0 0-3-4"/></svg><span>Användarhantering</span></a>
+      <a href="#comments" data-nav="comments" data-permission="comments"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z"/><path d="M8 9h8m-8 4h5"/></svg><span>Kommentarer</span></a>
+      <a href="#avatars" data-nav="avatars" data-permission="avatars"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="12" cy="9" r="3"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/></svg><span>Profilbilder</span></a>
+      <a href="#sessions" data-nav="sessions" data-permission="sessions"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="15" height="11" rx="2"/><path d="M7 19h6m-3-4v4"/><rect x="15" y="10" width="6" height="10" rx="1.5"/></svg><span>Inloggade sessioner</span></a>
+      <a href="#settings" data-nav="settings" data-permission="settings"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/></svg><span>Inställningar</span></a>
     </nav>
     <div class="side-foot"><div data-theme-mount></div>
-      <a href="/profil">◉ Min profil</a>
-      <a href="/" target="_blank" rel="noopener">↗ Visa webbplatsen</a>
+      <a href="/profil"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="12" cy="9" r="3"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/></svg><span>Min profil</span></a>
+      <a href="/" target="_blank" rel="noopener"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9m7-1v6H5V7h6"/></svg><span>Visa webbplatsen</span></a>
       <div class="me" id="me"></div>
-      <button class="btn btn-ghost" id="logout">Logga ut</button>
+      <button class="btn btn-ghost" id="logout"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5m5-12 4 4-4 4m4-4H9"/></svg><span>Logga ut</span></button>
     </div>
   </aside>
-  <div class="mobile-bar"><button class="icon-btn" id="menu-btn" aria-label="Meny">☰</button><strong>Elevkåren · Admin</strong></div>
+  <div class="mobile-bar"><button class="icon-btn" id="menu-btn" aria-label="Meny"><svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><strong>Elevkåren · Admin</strong></div>
   <main id="view" class="main"></main>
 </div>
 <div id="modal-root"></div>

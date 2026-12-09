@@ -132,6 +132,17 @@ jobs:
           check /js/comments.js 'initArticleComments' "$RUNNER_TEMP/comments.js"
           check /nyhet.html 'id="comments-section"' "$RUNNER_TEMP/article.html"
           check /api/health '"ok":true' "$RUNNER_TEMP/health.json"
+          check /js/reactions.js 'reaction-burst' "$RUNNER_TEMP/reactions.js"
+          check /admin/ 'class="admin-nav-icon"' "$RUNNER_TEMP/admin-icons.html"
+          check /api/reactions '"emojis"' "$RUNNER_TEMP/reactions.json"
+          code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/reactions-read.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{"items":[]}' "$base/api/reactions/read")
+          echo "/api/reactions/read HTTP $code"
+          test "$code" = 200
+          grep -q '"items"' "$RUNNER_TEMP/reactions-read.json"
+          # Read-only WebSocket handshake; no production votes are created.
+          curl --http1.1 --max-time 4 -s -D "$RUNNER_TEMP/reaction-ws-headers" -o /dev/null -H "Origin: $base" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "$base/api/reactions/live" || test "$?" = 28
+          grep -Eq '^HTTP/1\.[01] 101' "$RUNNER_TEMP/reaction-ws-headers"
+          echo "Reaction WebSocket handshake passed."
           check /confessions 'id="confession-form"' "$RUNNER_TEMP/confessions.html"
           check /js/confessions.js 'credentials:' "$RUNNER_TEMP/confessions.js"
           # Allow time for the newly deployed API instance to become active.

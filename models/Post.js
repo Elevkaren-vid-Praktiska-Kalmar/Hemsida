@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const schema = new mongoose.Schema(
   {
+    reactionVotes: {type:Map,of:String,select:false,default:undefined},
     title: { type: String, required: true, trim: true, maxlength: 200 },
     slug: { type: String, required: true, unique: true },
     summary: { type: String, default: '', maxlength: 500 },
