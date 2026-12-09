@@ -4,6 +4,7 @@ const schema=new mongoose.Schema({
  commentId:{type:mongoose.Schema.Types.ObjectId,required:true},
  subjectUserId:{type:mongoose.Schema.Types.ObjectId,select:false},
  commentSnapshot:{type:String,maxlength:1000,select:false},
+ commentCreatedAt:{type:Date,select:false},
  // Legacy unique-index slot: old reports use account IDs; guest reports use their own report ID, never an account ID.
  reporterId:{type:mongoose.Schema.Types.ObjectId,required:true,select:false},
  reason:{type:String,required:true,trim:true,maxlength:500},
