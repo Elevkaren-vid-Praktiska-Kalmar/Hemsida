@@ -102,6 +102,9 @@ jobs:
           console.log('Prepared Worker runtime secrets without printing their values.');
           NODE
 
+      - name: Read-only health diagnostics before deploying
+        run: node scripts/smoke-public-health.js https://praktiskaelevkaren.se --diagnostic
+
       - name: Deploy production Worker with runtime secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -138,6 +141,7 @@ jobs:
           fi
           check /js/app.js 'talkSiloReloading' "$RUNNER_TEMP/app-consent.js"
           check /api/health '"ok":true' "$RUNNER_TEMP/health.json"
+          node scripts/smoke-public-health.js "$base"
           check /js/reactions.js 'reaction-add-plus' "$RUNNER_TEMP/reactions.js"
           check /admin/ 'class="admin-nav-icon"' "$RUNNER_TEMP/admin-icons.html"
           for attempt in 1 2 3 4 5; do
@@ -188,9 +192,9 @@ jobs:
           # Read-only comment check, never post a real student's reply.
           node scripts/smoke-confession-comments.js "$base"
           # Invalid guest report: must reach validation without logging in, and never write real reports.
-          check '/js/comments.js?v=19' 'report-name' "$RUNNER_TEMP/report-client.js"
-          grep -q '/js/comments.js?v=19' "$RUNNER_TEMP/confessions.html"
-          grep -q '/js/comments.js?v=19' "$RUNNER_TEMP/article.html"
+          check '/js/comments.js?v=20' 'report-name' "$RUNNER_TEMP/report-client.js"
+          grep -q '/js/comments.js?v=20' "$RUNNER_TEMP/confessions.html"
+          grep -q '/js/comments.js?v=20' "$RUNNER_TEMP/article.html"
           grep -q 'reporterName:name.value' "$RUNNER_TEMP/report-client.js"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/guest-report-invalid.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$base/api/comment-reports")
           echo "Guest report validation HTTP $code"

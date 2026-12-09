@@ -1,0 +1,4 @@
+'use strict';
+const base=process.argv[2]||'https://praktiskaelevkaren.se',diagnostic=process.argv.includes('--diagnostic');
+const endpoints=[['/',200,false],['/api/health',200,true],['/api/settings',200,true],['/api/posts?limit=1',200,true],['/api/confessions?withComments=1',200,true],['/api/auth/me',401,true],['/api/admin/reports',401,true]];
+(async()=>{let failures=0;for(const [path,status,json] of endpoints){try{const r=await fetch(base+path,{cache:'no-store',signal:AbortSignal.timeout(20000),headers:{'Cache-Control':'no-cache'}});const raw=await r.text();let valid=true;if(json){try{JSON.parse(raw.replace(/^\uFEFF/,''));}catch{valid=false;}}console.log(path,'HTTP',r.status,json?'JSON '+(valid?'valid':'invalid'):'HTML');if(r.status!==status||!valid)failures++;}catch(e){console.log(path,'unavailable',e.name);failures++;}}if(failures&&!diagnostic)process.exitCode=1;})();
