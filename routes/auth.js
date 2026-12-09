@@ -108,7 +108,9 @@ async function loginChallenge(req){
  if(!u||!webauthn.hasKeys(u)||(u.authVersion||0)!==c.version)throw Object.assign(Error('Inloggningsförsöket har gått ut. Börja om.'),{status:401});
  return {u,binding:c.jti};
 }
+function assertCurrentSession(req,u){if(!u||req.session.version!==(u.authVersion||0))throw Object.assign(Error('Logga in igen.'),{status:401});}
 async function sensitiveFactor(req,u){
+ assertCurrentSession(req,u);
  if(!u.twoFactorEnabled&&!webauthn.hasKeys(u))return true;
  if(req.body.grant){await webauthn.take(u,req.session.sid,'grant',req.body.grant);return true;}
  return consumeFactor(u,req.body.code);
@@ -137,10 +139,12 @@ router.get('/keys',requireAuth,h(async(req,res)=>{
 router.post('/keys/authorize/options',requireAuth,factorLimiter,h(async(req,res)=>{
  const u=await User.findById(req.user._id).select(factorFields);
  if(!u||!await passwordOK(u,req.body.password))return res.status(400).json({error:'Kontrollera ditt lösenord.'});
+ assertCurrentSession(req,u);
  res.json(await webauthn.authentication(req,u,req.session.sid,'manage'));
 }));
 router.post('/keys/authorize/verify',requireAuth,factorLimiter,h(async(req,res)=>{
  const u=await User.findById(req.user._id).select(factorFields);
+ assertCurrentSession(req,u);
  await factorAttempt(u);
  await webauthn.authenticate(req,u,req.session.sid,'manage',req.body.token,req.body.response);
  res.json({grant:await webauthn.remember(u,req.session.sid,'grant')});
@@ -154,6 +158,7 @@ router.post('/keys/register/options',requireAuth,factorLimiter,h(async(req,res)=
 }));
 router.post('/keys/register/verify',requireAuth,factorLimiter,h(async(req,res)=>{
  const u=await User.findById(req.user._id).select(factorFields);
+ assertCurrentSession(req,u);
  const k=await webauthn.register(req,u,req.session.sid,req.body.token,req.body.response);
  const first=!u.twoFactorEnabled&&!webauthn.hasKeys(u),recovery=first?totp.recoveryCodes():null;
  const fresh=await User.findOneAndUpdate({...versionFilter(u),'securityKeys.id':{$ne:k.id},'securityKeys.9':{$exists:false}},{$push:{securityKeys:k},$set:{securityKeyCount:webauthn.keys(u).length+1,...(first?{twoFactorRecovery:recovery.map(totp.recoveryDigest)}:{})},$unset:{twoFactorPending:1,twoFactorPendingSid:1,twoFactorPendingExpires:1},$inc:{authVersion:1}},{new:true});
@@ -174,6 +179,7 @@ router.post('/2fa/setup',requireAuth,factorLimiter,h(async(req,res)=>{
  const u=await User.findById(req.user._id);
  if(!u||!await passwordOK(u,req.body.password))return res.status(400).json({error:'Kontrollera ditt lösenord.'});
  if(u.twoFactorEnabled)return res.status(409).json({error:'Tvåstegsverifiering är redan aktiverad.'});
+ assertCurrentSession(req,u);
  if(webauthn.hasKeys(u))await requireSensitive(req,u);
  const secret=totp.secret(),uri=totp.uri(secret,u.email),pending=totp.seal(secret,u._id);
  const svg=await QRCode.toString(uri,{type:'svg',margin:4,errorCorrectionLevel:'M'});
@@ -184,6 +190,7 @@ router.post('/2fa/setup',requireAuth,factorLimiter,h(async(req,res)=>{
 router.post('/2fa/enable',requireAuth,factorLimiter,h(async(req,res)=>{
  const u=await User.findById(req.user._id).select(factorFields);
  if(!u||u.twoFactorEnabled||u.twoFactorPendingSid!==req.session.sid||!u.twoFactorPending||!u.twoFactorPendingExpires||u.twoFactorPendingExpires<=new Date())return res.status(400).json({error:'Installationen har gått ut. Börja om.'});
+ assertCurrentSession(req,u);
  if(!await passwordOK(u,req.body.password))return res.status(400).json({error:'Kontrollera ditt lösenord.'});
  const step=totp.verify(totp.unseal(u.twoFactorPending,u._id),req.body.code);
  if(step===null)return res.status(400).json({error:'Koden är felaktig. Kontrollera tiden på din enhet.'});
