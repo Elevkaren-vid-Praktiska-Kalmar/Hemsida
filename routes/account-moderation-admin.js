@@ -14,7 +14,7 @@ router.get('/',h(async(req,res)=>{
  if(process.env.ADMIN_EMAIL)filter.email={$ne:process.env.ADMIN_EMAIL.trim().toLowerCase()};
  if(mode!=='users')filter['moderationCases.0']={$exists:true};
  const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,100):'';
- if(q){const literal=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\const filter={'moderationCases.0':{$exists:true},role:{$ne:'superadmin'}},mode=['appeals','bans','mutes','warnings','all'].includes(req.query.mode)?req.query.mode:'all';'),'i');filter.$and.push({$or:['name','email','schoolClass'].map(k=>({[k]:literal}))});}
+ if(q){const literal=new RegExp(Array.from(q,c=>'.*+?^$(){}|[]\\'.includes(c)?'\\'+c:c).join(''),'i');filter.$and.push({$or:['name','email','schoolClass'].map(k=>({[k]:literal}))});}
  if(mode==='appeals')filter['moderationState.pendingAppeals']={$gt:0};
  if(mode==='bans')filter['moderationState.banned']=true;
  if(mode==='mutes')filter.$and.push({$or:[{'moderationState.mutePermanent':true},{'moderationState.muteUntil':{$gt:new Date()}}]});
