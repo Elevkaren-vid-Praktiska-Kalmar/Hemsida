@@ -56,6 +56,7 @@ module.exports = function create({ withSite = false, compress = true, env = proc
 
   // --- API (ansluter till databasen vid behov) ---
   app.use('/api', async (req, res, next) => {
+    res.set('X-API-Revision','reactions-v1');
     try {
       await ensureReady();
       next();
