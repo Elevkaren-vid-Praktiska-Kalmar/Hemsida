@@ -1,5 +1,7 @@
 const router=require('express').Router();
 const rateLimit=require('express-rate-limit');
+const {Types}=require('mongoose');
+const oid=id=>new Types.ObjectId(id);
 const Post=require('../models/Post'),Comment=require('../models/Comment'),Confession=require('../models/Confession');
 const {h}=require('../utils');
 const {EMOJIS,TYPES,validToken,validTarget,keyFor,voterKey,summarize}=require('../utils/reactions');
@@ -19,7 +21,8 @@ router.post('/read',readLimiter,h(async(req,res)=>{
  const result={};
  for(const type of TYPES){
   const wanted=[...byKey.values()].filter(x=>x.type===type);if(!wanted.length)continue;
-  const rows=await MODELS[type].find({_id:{$in:wanted.map(x=>x.id)},...visibility(type)}).select({_id:1,postId:1,reactionVotes:1}).lean();
+  const cursor=await MODELS[type].collection.find({_id:{$in:wanted.map(x=>oid(x.id))},...visibility(type)},{projection:{_id:1,postId:1,reactionVotes:1}});
+  const rows=await cursor.toArray();
   let parents=null;
   if(type==='comment'){
    const ids=[...new Set(rows.map(r=>String(r.postId)))];
@@ -36,7 +39,7 @@ router.post('/read',readLimiter,h(async(req,res)=>{
 router.put('/vote/:type/:id',voteLimiter,h(async(req,res)=>{
  const {type,id}=req.params,{token,emoji}=req.body||{};
  if(!validTarget(type,id)||!validToken(token)||!(emoji===null||EMOJIS.includes(emoji)))return res.status(400).json({error:'Ogiltig reaktion.'});
- const Model=MODELS[type],filter={_id:id,...visibility(type)};
+ const Model=MODELS[type],filter={_id:oid(id),...visibility(type)};
  if(type==='comment'){
   const comment=await Comment.findOne(filter).select('postId').lean();
   if(!comment||!await Post.exists({_id:comment.postId,...published()}))return notFound(res);
@@ -45,8 +48,14 @@ router.put('/vote/:type/:id',voteLimiter,h(async(req,res)=>{
  // Bounded per-target storage. Existing voters may always change/remove their vote.
  if(emoji!==null)filter.$or=[{[path]:{$exists:true}},{$expr:{$lt:[{$size:{$objectToArray:{$ifNull:['$reactionVotes',{}]}}},MAX_VOTERS]}}];
  const update=emoji===null?{$unset:{[path]:1}}:{$set:{[path]:emoji}};
- const row=await Model.findOneAndUpdate(filter,update,{new:true,timestamps:false,runValidators:true}).select({_id:1,reactionVotes:1}).lean();
- if(!row){if(emoji!==null&&await Model.exists({_id:id,...visibility(type)}))return res.status(409).json({error:'Inlägget har nått gränsen för reaktioner.'});return notFound(res);}
- res.json(summarize(type,id,row.reactionVotes,token));
+ // Use the native collection for validated, hashed map keys. This avoids
+ // Mongoose's map casting/projection layer while preserving existing votes.
+ const written=await Model.collection.updateOne(filter,update);
+ if(!written.matchedCount){if(emoji!==null&&await Model.exists({_id:id,...visibility(type)}))return res.status(409).json({error:'Inlägget har nått gränsen för reaktioner.'});return notFound(res);}
+ const row=await Model.collection.findOne({_id:oid(id),...visibility(type)},{projection:{_id:1,reactionVotes:1}});
+ if(!row)return notFound(res);
+ const result=summarize(type,id,row.reactionVotes,token);
+ if(result.mine!==emoji)return res.status(409).json({error:'Reaktionen kunde inte bekräftas. Försök igen.'});
+ res.json(result);
 }));
 module.exports=router;
