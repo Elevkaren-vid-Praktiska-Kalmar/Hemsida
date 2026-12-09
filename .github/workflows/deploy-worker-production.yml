@@ -188,7 +188,9 @@ jobs:
           # Read-only comment check, never post a real student's reply.
           node scripts/smoke-confession-comments.js "$base"
           # Invalid guest report: must reach validation without logging in, and never write real reports.
-          check /js/comments.js 'report-name' "$RUNNER_TEMP/report-client.js"
+          check '/js/comments.js?v=19' 'report-name' "$RUNNER_TEMP/report-client.js"
+          grep -q '/js/comments.js?v=19' "$RUNNER_TEMP/confessions.html"
+          grep -q '/js/comments.js?v=19' "$RUNNER_TEMP/article.html"
           grep -q 'reporterName:name.value' "$RUNNER_TEMP/report-client.js"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/guest-report-invalid.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$base/api/comment-reports")
           echo "Guest report validation HTTP $code"
