@@ -95,7 +95,8 @@
   let talkSiloStarted = false;
   let talkSiloReloading = false;
   function loadTalkSilo() {
-    if(document.body.dataset.page==='confessions')return;
+    // Account pages can display passwords, TOTP keys and recovery codes. Never load third-party widgets there.
+    if(['confessions','profile'].includes(document.body.dataset.page)||/^\/(?:profil|login|admin)(?:\/|\.html|$)/i.test(location.pathname))return;
     // Fail closed at the sole script-loading boundary, even if a future caller
     // forgets to check consent or the browser refuses to persist the choice.
     if (cookie('site_consent') !== 'all') return;
