@@ -9,7 +9,7 @@ function tokenFor(key,create=false){
  return token||null;
 }
 async function request(path,method,body){
- const res=await fetch('/api/reactions'+path,{method,credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body)});
+ const res=await fetch('/api/reactions'+path,{method,credentials:'omit',cache:'no-store',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(15000):undefined,headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body)});
  let data;try{data=JSON.parse((await res.text()).replace(/^\uFEFF/,'').trim());}catch{throw Error('Kunde inte hämta reaktioner.');}
  if(!res.ok)throw Error(data.error||'Reaktionen kunde inte sparas.');return data;
 }
@@ -46,8 +46,8 @@ function schedule(){if(scheduled!==null)return;scheduled=setTimeout(()=>{schedul
 async function refresh(){
  if(polling){again=true;return;}prune();if(document.hidden||!states.size)return;polling=true;lastPoll=Date.now();
  try{const all=[...states.values()].filter(s=>!s.busy);for(let i=0;i<all.length;i+=40){const batch=all.slice(i,i+40),versions=new Map(batch.map(s=>[s.key,s.version]));const items=batch.map(s=>{const [type,id]=s.key.split(':');return {type,id,token:tokenFor(s.key)};});
-  try{const data=await request('/read','POST',{items});for(const s of batch){if(s.busy||s.version!==versions.get(s.key))continue;const value=data.items?.[s.key];s.data=value||null;s.error=value?'':'Innehållet är inte längre tillgängligt.';paint(s);}}
-  catch(error){for(const s of batch)if(!s.busy&&s.version===versions.get(s.key)){s.error=error.message;paint(s);}}
+  try{const data=await request('/read','POST',{items});for(const s of batch){if(states.get(s.key)!==s||s.busy||s.version!==versions.get(s.key))continue;const value=data.items?.[s.key];s.data=value||null;s.error=value?'':'Innehållet är inte längre tillgängligt.';paint(s);}}
+  catch(error){for(const s of batch)if(states.get(s.key)===s&&!s.busy&&s.version===versions.get(s.key)){s.error=error.message;paint(s);}}
  }}finally{polling=false;if(again){again=false;schedule();}}
 }
 function connect(){

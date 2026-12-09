@@ -40,6 +40,7 @@ module.exports = function create({ withSite = false, compress = true, env = proc
         directives: {
           'img-src': ["'self'", 'data:', 'blob:', 'https:'],
           'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          'connect-src': ["'self'", 'wss://praktiskaelevkaren.se', 'wss://www.praktiskaelevkaren.se'],
           'font-src': ["'self'", 'https://fonts.gstatic.com'],
           'upgrade-insecure-requests': null,
         },
