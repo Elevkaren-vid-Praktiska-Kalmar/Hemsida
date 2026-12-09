@@ -4,6 +4,7 @@ const PERMISSION_KEYS = Object.freeze([
   'dashboard',
   'posts',
   'gallery',
+  'confessions',
   'board',
   'messages',
   'settings',

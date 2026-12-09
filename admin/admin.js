@@ -10,6 +10,7 @@
   let analyticsRefreshTimer = null;
   const permissionInfo = [
     { key: 'dashboard', label: 'Översikt', hint: 'Se statistik och snabböversikt.' },
+    { key: 'confessions', label: 'Confessions', hint: 'Förhandsgranska, godkänn, neka, redigera och radera anonyma texter.' },
     { key: 'gallery', label: 'Galleri', hint: 'Ladda upp, publicera, redigera och avpublicera bilder.' },
     { key: 'posts', label: 'Nyheter', hint: 'Skapa, ändra, publicera och radera nyheter.' },
     { key: 'board', label: 'Styrelsen', hint: 'Hantera personer och profilbilder.' },
@@ -772,6 +773,29 @@
     $('#gallery-add').onclick=()=>open();
     view.onclick=async e=>{const edit=e.target.closest('[data-gallery-edit]'),del=e.target.closest('[data-gallery-delete]');if(edit)open(d.items.find(i=>i.id===edit.dataset.galleryEdit));if(del&&confirm('Ta bort bilden permanent från galleriet?')){del.disabled=true;try{await api('/api/admin/gallery/'+del.dataset.galleryDelete,'DELETE');toast('Bilden togs bort.');await routes.gallery(arg);}catch(error){toast(error.message,true);del.disabled=false;}}};
   };
+  routes.confessions=async arg=>{
+    const [tab,monthArg,pageArg]=String(arg||'pending:all:1').split(':');
+    const status=tab==='published'?'published':'pending',month=/^\d{4}-(0[1-9]|1[0-2])$/.test(monthArg||'')?monthArg:'all';
+    const page=Math.max(1,Number(pageArg)||1);
+    const d=await api('/api/admin/confessions?status='+status+'&page='+page+(status==='published'&&month!=='all'?'&month='+month:''));
+    if(page>d.pages){location.hash='#confessions/'+status+':'+month+':'+d.pages;return;}
+    const monthName=m=>new Date(m+'-15T12:00:00Z').toLocaleDateString('sv-SE',{year:'numeric',month:'long',timeZone:'Europe/Stockholm'});
+    view.innerHTML=`<div class="page-head"><div><h1>Confessions</h1><p class="muted">Granska anonyma texter innan de blir offentliga.</p></div><a class="btn" href="/confessions" target="_blank" rel="noopener">Visa publika sidan ↗</a></div>
+      <div class="confession-admin-summary"><section class="card"><span class="muted small">Väntar på granskning</span><strong>${d.pending}</strong></section><section class="card"><span class="muted small">Publicerade</span><strong>${d.published}</strong></section></div>
+      <nav class="account-tabs"><a href="#confessions/pending:all:1" class="${status==='pending'?'active':''}">Att granska · ${d.pending}</a><a href="#confessions/published:all:1" class="${status==='published'?'active':''}">Publicerade · ${d.published}</a></nav>
+      <section class="card confession-moderation-note"><strong>Granska med omsorg</strong><p class="muted">Publicera aldrig hot, rykten, kränkningar, sexuellt innehåll, känsliga uppgifter eller detaljer som kan identifiera en elev. Vid oro för någons säkerhet, följ skolans rutiner och kontakta ansvarig vuxen. Godkänn endast trygga texter. Nekade texter tas bort direkt.</p></section>
+      ${status==='published'?'<div class="field confession-month-field"><label for="confession-admin-month">Publiceringsmånad</label><select id="confession-admin-month"><option value="all">Alla månader</option>'+d.months.map(m=>'<option value="'+esc(m)+'" '+(m===month?'selected':'')+'>'+esc(monthName(m))+'</option>').join('')+'</select></div>':''}
+      <div class="confession-admin-list">${d.items.map(c=>`<article class="card confession-admin-card"><div class="confession-admin-top"><span class="badge ${status==='pending'?'sched':'pub'}">${status==='pending'?'Väntar':'Publicerad'}</span><small class="muted">${fmt(status==='pending'?c.createdAt:c.publishedAt)}</small></div><p class="confession-admin-text">${esc(c.body)}</p><div class="actions"><button type="button" class="btn btn-primary" data-confession-edit="${esc(c.id)}">${status==='pending'?'Granska & godkänn':'Redigera'}</button><button type="button" class="btn btn-danger" data-confession-delete="${esc(c.id)}">${status==='pending'?'Neka & radera':'Radera'}</button></div></article>`).join('')||'<section class="card muted">'+(status==='pending'?'Inga texter väntar på granskning.':'Inga publicerade texter i detta urval.')+'</section>'}</div>${pageLinks('confessions',d,status+':'+month)}`;
+    const filter=$('#confession-admin-month');if(filter)filter.onchange=()=>location.hash='#confessions/published:'+filter.value+':1';
+    view.onclick=async e=>{
+      const edit=e.target.closest('[data-confession-edit]'),del=e.target.closest('[data-confession-delete]');
+      if(edit){const c=d.items.find(x=>x.id===edit.dataset.confessionEdit);if(!c)return;
+        const md=modal(status==='pending'?'Granska text':'Redigera publicerad text',`<form id="confession-review"><div class="field"><label for="confession-review-text">Text (kan redigeras för att skydda andra)</label><textarea id="confession-review-text" name="body" rows="8" minlength="5" maxlength="1000" required>${esc(c.body)}</textarea></div><p class="muted small">Publicera inte information som kan identifiera någon. Kontrollera även att texten inte innehåller kränkningar eller hot.</p><label class="permission-choice"><input type="checkbox" name="reviewed" required><span>Jag har granskat texten och bedömer att den är lämplig att visa offentligt.</span></label><div class="actions"><button type="submit" class="btn btn-primary">${status==='pending'?'Godkänn och publicera':'Spara ändringar'}</button></div></form>`,true);
+        const form=$('#confession-review',md.el),button=$('button[type=submit]',form);form.onsubmit=guard(button,async ev=>{ev.preventDefault();await api('/api/admin/confessions/'+c.id,'PATCH',{action:status==='pending'?'approve':'edit',body:form.elements.body.value,reviewed:form.elements.reviewed.checked});md.close();toast(status==='pending'?'Texten publicerades.':'Texten uppdaterades.');await routes.confessions(arg);});
+      }
+      if(del&&confirm(status==='pending'?'Neka texten och radera den permanent?':'Radera den publicerade texten permanent?')){del.disabled=true;try{await api('/api/admin/confessions/'+del.dataset.confessionDelete+'?action='+(status==='pending'?'reject':'remove'),'DELETE');toast('Texten raderades.');await routes.confessions(arg);}catch(error){toast(error.message,true);del.disabled=false;}}
+    };
+  };
   /* ---------- Router ---------- */
   async function badgeUpdate() {
     try { const s = await api('/api/admin/stats'); const b = $('#badge'); b.hidden = !s.unread; b.textContent = s.unread; } catch {}
@@ -779,11 +803,11 @@
   async function router() {
     if (analyticsRefreshTimer) { clearInterval(analyticsRefreshTimer); analyticsRefreshTimer = null; }
     const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
-    const required = { dashboard: 'dashboard', posts: 'posts', gallery:'gallery', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', analytics: 'analytics', comments:'comments',avatars:'avatars',sessions:'sessions', settings: 'settings' };
+    const required = { dashboard: 'dashboard', posts: 'posts', gallery:'gallery', confessions:'confessions', editor: 'posts', board: 'board', messages: 'messages', users: 'users', membership: 'membership', analytics: 'analytics', comments:'comments',avatars:'avatars',sessions:'sessions', settings: 'settings' };
     const permission = required[name];
     const accountAccess=hasPermission('users')||hasPermission('admin_manage')||hasPermission('admin_create');
     if (permission && !(name==='users'?accountAccess:hasPermission(permission))) {
-      const firstAllowed = ['dashboard', 'posts', 'gallery', 'board', 'messages', 'membership', 'analytics', 'settings', 'users','comments','avatars','sessions'].find((key) => key==='users'?accountAccess:hasPermission(key));
+      const firstAllowed = ['dashboard', 'posts', 'gallery', 'confessions', 'board', 'messages', 'membership', 'analytics', 'settings', 'users','comments','avatars','sessions'].find((key) => key==='users'?accountAccess:hasPermission(key));
       if (firstAllowed && location.hash !== '#' + firstAllowed) { location.hash = '#' + firstAllowed; return; }
       view.innerHTML = '<section class="card"><h2>Ingen åtkomst</h2><p class="muted">Ditt konto har ännu inte fått behörighet till något avsnitt. Kontakta huvudadministratören.</p></section>';
       return;
