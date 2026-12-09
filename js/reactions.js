@@ -2,7 +2,7 @@
 'use strict';
 const choices=[['❤️','Älskar'],['👍','Gillar'],['👎','Ogillar'],['🎉','Firar'],['😂','Skrattar'],['😭','Ledsen'],['🤬','Arg'],['😱','Chockad'],['🔥','Grymt'],['👏','Applåd']];
 const prefix='site_reaction_v1:',states=new Map(),memory=new Map(),selector='[data-reaction-type][data-reaction-id]',valid=/^(post|comment|confession):[a-f0-9]{24}$/;
-let scheduled=null,polling=false,again=false,socket=null,reconnect=null,retry=1000,lastPoll=0;
+let scheduled=null,polling=false,again=false,socket=null,reconnect=null,retry=1000,lastPoll=0,openPicker=null,nextPickerId=0;
 function tokenFor(key,create=false){
  let token;try{token=localStorage.getItem(prefix+key);}catch{}if(!/^[a-f0-9]{32}$/.test(token||''))token=memory.get(key);
  if(!token&&create){token=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');memory.set(key,token);try{localStorage.setItem(prefix+key,token);}catch{}}
@@ -14,10 +14,22 @@ async function request(path,method,body){
  if(!res.ok)throw Error(data.error||'Reaktionen kunde inte sparas.');return data;
 }
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+function topReactions(counts){return choices.map(([emoji,label],i)=>({emoji,label,count:Number(counts?.[emoji])||0,i})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count||a.i-b.i).slice(0,3);}
+function togglePicker(w,show,focus=false){
+ if(show&&openPicker&&openPicker!==w)togglePicker(openPicker,false);
+ w.picker.hidden=!show;w.trigger.setAttribute('aria-expanded',String(show));
+ if(show){openPicker=w;if(focus){const first=[...w.buttons.values()].find(c=>!c.button.disabled);first?.button.focus();}}
+ else {if(openPicker===w)openPicker=null;if(focus)w.trigger.focus();}
+}
 function paint(state){
  for(const w of state.widgets){
   for(const [emoji,label] of choices){const control=w.buttons.get(emoji),n=state.data?.counts?.[emoji]||0,active=state.data?.mine===emoji;control.button.disabled=!state.data||state.busy;control.button.setAttribute('aria-pressed',String(active));control.button.setAttribute('aria-label',label+' · '+n+' reaktioner'+(active?' · Ditt val, klicka för att ta bort':''));if(control.count.textContent!==String(n)){control.count.textContent=String(n);control.count.classList.remove('reaction-count-change');void control.count.offsetWidth;control.count.classList.add('reaction-count-change');}}
+  const top=topReactions(state.data?.counts),signature=JSON.stringify([top.map(x=>[x.emoji,x.count]),state.data?.mine]);
+  if(w.signature!==signature){w.signature=signature;w.summary.replaceChildren();for(const item of top){const chip=el('span','reaction-top-chip'+(state.data?.mine===item.emoji?' is-mine':''));chip.title=item.label+' · '+item.count;chip.setAttribute('aria-label',chip.title);chip.append(el('span','reaction-emoji',item.emoji),el('span','reaction-count',String(item.count)));w.summary.append(chip);}}
+  w.summary.hidden=top.length===0;
   w.total.textContent=state.data?(state.data.total===1?'1 reaktion':state.data.total+' reaktioner'):'Reaktioner';
+  w.trigger.setAttribute('aria-label',state.data?.mine?'Ändra din reaktion '+state.data.mine:'Lägg till reaktion');
+  w.trigger.classList.toggle('is-mine',!!state.data?.mine);
   w.status.textContent=state.error||(!state.data?'Laddar…':'');
  }
 }
@@ -25,12 +37,12 @@ function burst(button,emoji){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const particle=el('span','reaction-burst',emoji);particle.setAttribute('aria-hidden','true');button.append(particle);button.classList.remove('reaction-pop');void button.offsetWidth;button.classList.add('reaction-pop');setTimeout(()=>{particle.remove();button.classList.remove('reaction-pop');},750);
 }
-async function vote(state,emoji,button){
+async function vote(state,emoji,w){
  if(state.busy||!state.data)return;
  const previous=state.data,desired=previous.mine===emoji?null:emoji;
  const counts={...previous.counts};if(previous.mine)counts[previous.mine]=Math.max(0,(counts[previous.mine]||0)-1);if(desired)counts[desired]=(counts[desired]||0)+1;
  state.data={...previous,counts,mine:desired,total:Object.values(counts).reduce((a,b)=>a+b,0)};
- state.busy=true;state.error='';state.version++;paint(state);if(desired)burst(button,emoji);
+ state.busy=true;state.error='';state.version++;togglePicker(w,false,true);paint(state);if(desired)burst(w.trigger,emoji);
  try{const [type,id]=state.key.split(':');const saved=await request('/vote/'+type+'/'+id,'PUT',{token:tokenFor(state.key,true),emoji:desired});
  if(saved.key!==state.key||saved.mine!==desired||!saved.counts||!Number.isInteger(saved.total))throw Error('Servern kunde inte bekräfta att reaktionen sparades.');
  state.data=saved;}
@@ -41,12 +53,18 @@ function mount(root){
  const key=root.dataset.reactionType+':'+root.dataset.reactionId;if(!valid.test(key))return;
  root.dataset.reactionMounted='1';root.classList.add('reaction-widget');
  let state=states.get(key);if(!state){state={key,widgets:new Set(),data:null,busy:false,error:'',version:0};states.set(key,state);}
- const bar=el('div','reaction-bar'),heading=el('div','reaction-heading'),total=el('span','reaction-total','Reaktioner'),note=el('span','reaction-hint','Välj en emoji'),status=el('div','reaction-status');status.setAttribute('role','status');bar.setAttribute('role','group');bar.setAttribute('aria-label','Reagera på innehållet');heading.append(total,note);
- const buttons=new Map();for(const [emoji,label] of choices){const btn=el('button','reaction-button');btn.type='button';btn.disabled=true;btn.title=label;btn.setAttribute('aria-pressed','false');const symbol=el('span','reaction-emoji',emoji);symbol.setAttribute('aria-hidden','true');const count=el('span','reaction-count','0');btn.append(symbol,count);btn.onclick=()=>vote(state,emoji,btn);buttons.set(emoji,{button:btn,count});bar.append(btn);}
- root.replaceChildren(heading,bar,status);state.widgets.add({root,buttons,total,status});paint(state);schedule();connect();
+ const compact=el('div','reaction-compact'),trigger=el('button','reaction-add'),summary=el('div','reaction-summary'),picker=el('div','reaction-picker'),bar=el('div','reaction-bar'),heading=el('div','reaction-heading'),total=el('span','reaction-total','Reaktioner'),note=el('span','reaction-hint','Välj en emoji'),status=el('div','reaction-status');
+ trigger.type='button';trigger.title='Lägg till eller ändra reaktion';trigger.setAttribute('aria-label','Lägg till reaktion');trigger.setAttribute('aria-expanded','false');
+ const pickerId='reaction-picker-'+(++nextPickerId);picker.id=pickerId;trigger.setAttribute('aria-controls',pickerId);picker.hidden=true;summary.hidden=true;summary.setAttribute('aria-label','De mest populära reaktionerna');
+ const smile=el('span','reaction-add-emoji','😁'),plus=el('span','reaction-add-plus','+');smile.setAttribute('aria-hidden','true');plus.setAttribute('aria-hidden','true');trigger.append(smile,plus);
+ status.setAttribute('role','status');bar.setAttribute('role','group');bar.setAttribute('aria-label','Reagera på innehållet');heading.append(total,note);compact.append(trigger,summary);picker.append(heading,bar);
+ const w={root,trigger,summary,picker,total,status,buttons:null,signature:null};
+ trigger.onclick=()=>togglePicker(w,picker.hidden,true);
+ const buttons=new Map();for(const [emoji,label] of choices){const btn=el('button','reaction-button');btn.type='button';btn.disabled=true;btn.title=label;btn.setAttribute('aria-pressed','false');const symbol=el('span','reaction-emoji',emoji);symbol.setAttribute('aria-hidden','true');const count=el('span','reaction-count','0');btn.append(symbol,count);btn.onclick=()=>vote(state,emoji,w);buttons.set(emoji,{button:btn,count});bar.append(btn);}
+ w.buttons=buttons;root.replaceChildren(compact,picker,status);state.widgets.add(w);paint(state);schedule();connect();
 }
 function scan(node){if(node.nodeType!==1&&node.nodeType!==9)return;if(node.matches?.(selector))mount(node);node.querySelectorAll?.(selector).forEach(mount);}
-function prune(){for(const [key,state] of states){for(const w of state.widgets)if(!w.root.isConnected)state.widgets.delete(w);if(!state.widgets.size)states.delete(key);}}
+function prune(){for(const [key,state] of states){for(const w of state.widgets)if(!w.root.isConnected){if(openPicker===w)openPicker=null;state.widgets.delete(w);}if(!state.widgets.size)states.delete(key);}}
 function schedule(){if(scheduled!==null)return;scheduled=setTimeout(()=>{scheduled=null;refresh();},150);}
 async function refresh(){
  if(polling){again=true;return;}prune();if(document.hidden||!states.size)return;polling=true;lastPoll=Date.now();
@@ -65,6 +83,8 @@ function connect(){
 }
 function disconnect(){if(reconnect!==null){clearTimeout(reconnect);reconnect=null;}if(socket){const ws=socket;socket=null;try{ws.close();}catch{}}}
 new MutationObserver(records=>{let removed=false;for(const record of records){if(record.removedNodes.length)removed=true;for(const node of record.addedNodes)scan(node);}if(removed){prune();if(!states.size)disconnect();}}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{if(openPicker&&!openPicker.root.contains(e.target))togglePicker(openPicker,false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openPicker){e.preventDefault();togglePicker(openPicker,false,true);}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnect();else{schedule();connect();}});
 addEventListener('pagehide',disconnect);addEventListener('pageshow',()=>{schedule();connect();});
 addEventListener('storage',e=>{if(!e.key||e.key.startsWith(prefix)){if(e.key&&!e.newValue)memory.delete(e.key.slice(prefix.length));if(!e.key)memory.clear();schedule();}});
