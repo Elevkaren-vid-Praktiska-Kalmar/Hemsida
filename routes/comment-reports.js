@@ -16,7 +16,7 @@ router.post('/',rateLimit({windowMs:15*60000,limit:5,standardHeaders:true,legacy
  // Use the report's own ID in the legacy unique-index slot. This retains
  // the old index and old records without associating new reports with accounts.
  const id=new Types.ObjectId();
- await Report.create({_id:id,type,commentId,reporterId:id,...input,subjectUserId:row.userId,commentSnapshot:row.body,expiresAt:retention()});
+ await Report.create({_id:id,type,commentId,reporterId:id,...input,subjectUserId:row.userId,commentSnapshot:row.body,commentCreatedAt:row.createdAt,expiresAt:retention()});
  res.status(201).json({ok:true});
 }));
 module.exports=router;
