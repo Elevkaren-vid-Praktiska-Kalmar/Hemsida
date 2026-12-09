@@ -28,6 +28,18 @@ test('real Express + MongoDB: report sanctions, atomic three-warning ban, privat
   const decision=(c,action,reason='Reviewed carefully')=>call('/api/admin/moderation/users/'+target._id+'/cases/'+c.id+'/review','POST',{action,reason},staff);
   const appeal=(c,token=student)=>call('/api/auth/account-status/appeals/'+c.id,'POST',{body:'I believe the decision should be reconsidered.'},token);
   assert.equal((await call('/api/auth/account-status')).status,401);assert.equal((await call('/api/admin/moderation','GET',undefined,student)).status,403);
+  const search=await call('/api/admin/moderation?mode=users&q=Other','GET',undefined,staff);assert.equal(search.status,200);assert.deepEqual(search.body.items.map(u=>u.id),[String(other._id)]);
+  const reports=await call('/api/admin/reports','GET',undefined,staff);assert.equal(reports.status,200);assert.equal(reports.body.items.find(r=>r.id===String(r1._id)).subject.name,'CI Student');
+  const privateReports=await call('/api/admin/reports','GET',undefined,reader);assert.equal(privateReports.body.items[0].subject,null);
+  const manual=(id,body,token=staff)=>call('/api/admin/moderation/users/'+id+'/actions','POST',body,token);
+  const manualBody={requestId:crypto.randomBytes(12).toString('hex'),warning:true,mute:'7d',reason:'Manual moderation test'};
+  assert.equal((await manual(other._id,manualBody,reader)).status,403);
+  assert.equal((await manual(actor._id,manualBody)).status,403);
+  assert.equal((await manual(other._id,{...manualBody,remove:true})).status,400);
+  const manualFirst=await manual(other._id,manualBody);assert.equal(manualFirst.status,200,JSON.stringify(manualFirst.body));assert.equal(manualFirst.body.state.warningCount,1);
+  assert.equal((await manual(other._id,manualBody)).body.state.warningCount,1);
+  const manualDetail=await call('/api/admin/moderation/users/'+other._id,'GET',undefined,staff);assert.equal(manualDetail.body.items.length,2);
+  assert.ok(manualDetail.body.items.every(c=>!c.reportId));
   const initial=await own();assert.equal(initial.status,200);assert.equal(initial.body.items.length,0);
   assert.equal((await action(r1,{warning:true,reason:'First rule violation'},reader)).status,403);
   const first=await action(r1,{warning:true,mute:'24h',remove:true,reason:'First rule violation'});assert.equal(first.status,200,JSON.stringify(first.body));assert.equal(first.body.state.warningCount,1);
@@ -53,7 +65,7 @@ test('real Express + MongoDB: report sanctions, atomic three-warning ban, privat
   assert.equal((await decision(mute,'revoke')).status,200);assert.equal((await own()).body.restriction,null);
   assert.equal((await appeal(removal)).status,201);assert.equal((await decision(removal,'accept')).status,200);assert.equal((await Comment.findById(c1._id)).hidden,false);
   assert.equal((await call('/api/posts/ci-moderation/comments','POST',{body:'Allowed again',publicConfirmed:true},student)).status,201);
-  assert.equal((await call('/api/auth/account-status','GET',undefined,stranger)).body.items.length,0);
+  assert.equal((await call('/api/auth/account-status','GET',undefined,stranger)).body.items.length,2);
   assert.equal((await User.findById(target._id).lean()).moderationCases,undefined);
   assert.equal((await call('/api/admin/moderation/users/'+actor._id,'GET',undefined,staff)).status,403);
  }finally{if(server)await new Promise(ok=>server.close(ok));require.cache[seed].exports=oldSeed;await mongoose.connection.dropDatabase();await mongoose.disconnect();if(oldSecret===undefined)delete process.env.JWT_SECRET;else process.env.JWT_SECRET=oldSecret;if(oldUri===undefined)delete process.env.MONGODB_URI;else process.env.MONGODB_URI=oldUri;}

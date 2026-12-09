@@ -8,7 +8,7 @@ const validId=value=>typeof value==='string'&&/^[a-f0-9]{24}$/i.test(value);
 function error(status,message){return Object.assign(new Error(message),{status});}
 function clean(value,min,max){return typeof value==='string'&&value.trim().length>=min&&value.trim().length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)?value.trim():null;}
 function assertTarget(u){if(!u)throw error(404,'Kontot hittades inte.');if(isAdmin(u)||isProtectedAccount(u))throw error(403,'Administratörskonton kan inte modereras här.');}
-const projection={name:1,email:1,schoolClass:1,role:1,permissions:1,selfRegistered:1,moderationVersion:1,moderationCases:1,moderationState:1};
+const projection={name:1,email:1,schoolClass:1,avatarKey:1,role:1,permissions:1,selfRegistered:1,moderationVersion:1,moderationCases:1,moderationState:1};
 const readUser=userId=>User.findById(userId).select(projection).lean();
 async function mutate(userId,change,staff=false){
  for(let attempt=0;attempt<5;attempt++){
@@ -31,14 +31,14 @@ function parseIssue(body,now=new Date()){
  return {reason,warning,ban,removal,mute,until};
 }
 async function issue(userId,actor,source,input){
- const parsed=parseIssue(input),reportId=String(source.reportId);
+ const parsed=parseIssue(input),reportId=source.reportId?String(source.reportId):null;
  return mutate(userId,(cases,u,now)=>{
   if(String(actor._id)===String(u._id))throw error(403,'Du kan inte moderera ditt eget konto.');
-  const existing=cases.filter(c=>c.reportId===reportId);
+  const existing=cases.filter(c=>reportId?c.reportId===reportId:c.manualRequestId===source.manualRequestId);
   if(existing.length)return {unchanged:true,issued:existing};
-  if(parsed.warning&&cases.some(c=>c.type==='warning'&&c.commentId===String(source.commentId)&&c.commentType===source.type&&active(c,now)))throw error(409,'Kommentaren har redan en aktiv kontovarning.');
+  if(reportId&&parsed.warning&&cases.some(c=>c.type==='warning'&&c.commentId===String(source.commentId)&&c.commentType===source.type&&active(c,now)))throw error(409,'Kommentaren har redan en aktiv kontovarning.');
   if(cases.length>=490)throw error(409,'Kontots beslutshistorik är full. Kontakta huvudadministratören.');
-  const issued=[],base={createdAt:now,reason:parsed.reason,issuedBy:String(actor._id),reportId,commentType:source.type,commentId:String(source.commentId),commentBody:source.commentBody,reportReason:source.reportReason};
+  const issued=[],base={createdAt:now,reason:parsed.reason,issuedBy:String(actor._id),...(reportId?{reportId,commentType:source.type,commentId:String(source.commentId),commentBody:source.commentBody,reportReason:source.reportReason}:{manualRequestId:source.manualRequestId})};
   const add=(type,extra={})=>{const c={...base,id:id(),type,...extra};cases.push(c);issued.push(c);return c;};
   if(parsed.removal)add('removal');
   const warning=parsed.warning?add('warning'):null;
