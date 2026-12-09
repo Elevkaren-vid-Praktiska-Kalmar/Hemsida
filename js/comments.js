@@ -9,9 +9,18 @@
   }
   function login(trigger){const body=el('div','','comment-login');body.append(el('strong','Vill du kommentera?'),el('p','Du måste vara inloggad för att skriva en kommentar.'));const a=el('a','Logga in','btn btn-wine');a.href='/login';body.append(a);popup('Logga in',body,trigger);}
   function report(type,id,trigger){
-    const form=el('form','','comment-report-form'),label=el('label','Varför rapporterar du kommentaren?'),field=el('textarea'),button=el('button','Skicka rapport','btn btn-wine'),status=el('p','','reply-message');
-    field.id='comment-report-reason';label.htmlFor=field.id;field.required=true;field.minLength=5;field.maxLength=500;field.rows=4;field.placeholder='Beskriv kort vad som är olämpligt…';button.type='submit';status.setAttribute('role','status');form.append(label,field,el('small','Rapporten är privat och kan läsas av behöriga moderatorer. Undvik känsliga personuppgifter.'),button,status);const d=popup('Rapportera kommentar',form,trigger);
-    form.onsubmit=async e=>{e.preventDefault();button.disabled=true;try{await accountApi.request('/api/comment-reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,commentId:id,reason:field.value})});form.replaceChildren(el('p','Tack! Din rapport har skickats för granskning.'));}catch(error){if(error.status===401){d.close();login(trigger);}else status.textContent=error.message;}finally{button.disabled=false;}};
+    const form=el('form','','comment-report-form'),kindLabel=el('label','Hur vill du identifiera dig?'),kind=el('select'),contactLabel=el('label','Ditt namn'),contact=el('input'),label=el('label','Varför är kommentaren olämplig?'),field=el('textarea'),button=el('button','Skicka rapport','btn btn-wine'),status=el('p','','reply-message'),hp=el('input');
+    kind.id='report-kind';kindLabel.htmlFor=kind.id;
+    for(const [value,name] of [['name','Namn'],['email','E-post'],['phone','Telefonnummer']]){const opt=el('option',name);opt.value=value;kind.append(opt);}
+    contact.id='report-contact';contactLabel.htmlFor=contact.id;contact.required=true;
+    function contactMode(){const k=kind.value;contact.type=k==='email'?'email':k==='phone'?'tel':'text';contact.autocomplete=k==='email'?'email':k==='phone'?'tel':'name';contact.maxLength=k==='name'?120:k==='phone'?32:200;contact.minLength=k==='name'?2:k==='phone'?6:3;contactLabel.textContent=k==='email'?'Din e-postadress':k==='phone'?'Ditt telefonnummer':'Ditt namn';contact.placeholder=k==='email'?'namn@exempel.se':k==='phone'?'+46 …':'För- och efternamn';}
+    kind.onchange=()=>{contact.value='';contactMode();};contactMode();
+    hp.type='text';hp.name='website';hp.tabIndex=-1;hp.autocomplete='off';hp.className='hp';hp.setAttribute('aria-hidden','true');
+    field.id='comment-report-reason';label.htmlFor=field.id;field.required=true;field.minLength=5;field.maxLength=500;field.rows=4;field.placeholder='Beskriv kort vad som är olämpligt…';button.type='submit';status.setAttribute('role','status');
+    const info=el('small','Ingen inloggning behövs. Ange bara en uppgift. Om du väljer namn kan vi inte kontakta dig direkt. Uppgifterna visas endast för behöriga administratörer och är inte verifierade.');
+    const privacy=el('a','Så hanterar vi dina uppgifter');privacy.href='/integritet.html';
+    form.append(info,kindLabel,kind,contactLabel,contact,label,field,hp,el('small','Undvik onödiga eller känsliga personuppgifter. Rapporten är privat.'),privacy,button,status);popup('Rapportera kommentar',form,trigger);
+    form.onsubmit=async e=>{e.preventDefault();if(button.disabled||!form.reportValidity())return;button.disabled=true;status.textContent='Skickar rapport…';try{await accountApi.request('/api/comment-reports',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,commentId:id,contactKind:kind.value,contactValue:contact.value,reason:field.value,website:hp.value})});form.replaceChildren(el('p','Tack! Din rapport har skickats för granskning.'));}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
   }
   // A deliberate long press opens options, while scrolling and ordinary taps
   // (especially heart/emoji clicks) never trigger the menu.
@@ -37,7 +46,7 @@
       if(dialog?.open)return;
       const body=el('div','','comment-action-sheet'),preview=el('p',c.body,'comment-action-preview'),button=el('button',c.own?'Radera kommentar':'Rapportera kommentar','comment-sheet-action danger'),cancel=el('button','Avbryt','comment-sheet-action');
       button.type=cancel.type='button';body.append(preview,button,cancel);dialog=popup('Kommentaralternativ',body,row);dialog.classList.add('comment-options-dialog');cancel.onclick=()=>dialog.close();
-      button.onclick=()=>{dialog.close();if(c.own)remove();else if(!account)login(row);else report(type,c.id,row);};
+      button.onclick=()=>{dialog.close();if(c.own)remove();else report(type,c.id,row);};
     });
   }
   function relativeTime(value){
