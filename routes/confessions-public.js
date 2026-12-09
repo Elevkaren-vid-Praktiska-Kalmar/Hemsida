@@ -16,7 +16,7 @@ router.get('/',h(async(req,res)=>{
  const withComments=req.query.withComments==='1';
  const [rows,total,months,account]=await Promise.all([Confession.find(filter).sort({publishedAt:-1,_id:-1}).skip((page-1)*20).limit(20).lean(),Confession.countDocuments(filter),Confession.distinct('month',published()),withComments?getUser(req):null]);
  const previews=withComments?await replyPreviews(rows.map(r=>r._id),account):null;
- res.json({items:rows.map(r=>({...serialize(r),...(withComments?{replyPreview:previews[String(r._id)]}:{})})),month,currentMonth,months:[...new Set([currentMonth,...months.filter(validMonth)])].sort().reverse(),total,page,pages:Math.max(1,Math.ceil(total/20)),...(withComments?{viewer:account?{id:String(account._id),name:account.name,schoolClass:account.schoolClass,avatarUrl:avatarUrl(account)}:null}:{})});
+ res.json({items:rows.map(r=>({...serialize(r),...(withComments?{replyPreview:previews[String(r._id)]}:{})})),month,currentMonth,months:[...new Set([currentMonth,...months.filter(validMonth)])].sort().reverse(),total,page,pages:Math.max(1,Math.ceil(total/20)),...(withComments?{viewer:account?{id:String(account._id),name:account.name,schoolClass:account.schoolClass,avatarUrl:avatarUrl(account),commentRestriction:require('../utils/moderation-state').commentRestriction(account)}:null}:{})});
 }));
 const limiter=rateLimit({windowMs:15*60000,limit:5,standardHeaders:true,legacyHeaders:false,message:{error:'För många inskickade texter. Försök igen om en stund.'}});
 router.post('/',limiter,h(async(req,res)=>{

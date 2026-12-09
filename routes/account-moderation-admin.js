@@ -1,0 +1,43 @@
+const router=require('express').Router();
+const {requirePermission,hasPermission}=require('../middleware/auth');
+const {h}=require('../utils');
+const User=require('../models/User'),Report=require('../models/CommentReport'),News=require('../models/Comment'),Reply=require('../models/ConfessionComment');
+const {activeReports}=require('../utils/report-inbox');
+const {active,summarize}=require('../utils/moderation-state');
+const {readUser,assertTarget,validId,error,issue,review}=require('../utils/account-moderation');
+const {isAdmin,isProtectedAccount}=require('../utils/accounts');
+router.use(requirePermission('moderation'),(req,res,next)=>{res.set('Cache-Control','no-store');if(!['GET','HEAD'].includes(req.method)&&(!req.is('application/json')||req.get('sec-fetch-site')==='cross-site'))return res.status(400).json({error:'Ogiltig begäran.'});next();});
+const model=type=>type==='news'?News:Reply;
+router.get('/',h(async(req,res)=>{
+ const filter={'moderationCases.0':{$exists:true},role:{$ne:'superadmin'}},mode=['appeals','bans','all'].includes(req.query.mode)?req.query.mode:'all';
+ if(mode==='appeals')filter['moderationState.pendingAppeals']={$gt:0};
+ if(mode==='bans')filter['moderationState.banned']=true;
+ const page=Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1));
+ const [rows,total]=await Promise.all([User.find(filter).select('name schoolClass email role permissions selfRegistered moderationState').sort({updatedAt:-1,_id:-1}).skip((page-1)*25).limit(25).lean(),User.countDocuments(filter)]);
+ res.json({items:rows.filter(u=>!isAdmin(u)&&!isProtectedAccount(u)).map(u=>({id:String(u._id),name:u.name,schoolClass:u.schoolClass,email:u.email,state:u.moderationState||{}})),page,pages:Math.max(1,Math.ceil(total/25)),total});
+}));
+router.get('/users/:id',h(async(req,res)=>{if(!validId(req.params.id))throw error(404,'Kontot hittades inte.');const u=await readUser(req.params.id);assertTarget(u);const cases=u.moderationCases||[];res.json({user:{id:String(u._id),name:u.name,email:u.email,schoolClass:u.schoolClass},state:summarize(cases),items:cases.slice().reverse().map(c=>({...c,active:active(c)}))});}));
+router.post('/reports/:id',requirePermission('reports'),h(async(req,res)=>{
+ if(!validId(req.params.id))throw error(404,'Rapporten hittades inte.');
+ const r=await Report.findOne({_id:req.params.id,...activeReports()}).select('+subjectUserId +commentSnapshot').lean();
+ if(!r)throw error(404,'Rapporten hittades inte.');
+ if(req.body?.remove===true&&!hasPermission(req.user,'comments'))throw error(403,'Kommentarsbehörighet krävs för att ta bort en kommentar.');
+ const Model=model(r.type),comment=await Model.findById(r.commentId).select('body userId hidden').lean();
+ const userId=comment?.userId||r.subjectUserId;if(!userId)throw error(404,'Kommentaren och dess författare kunde inte hittas.');
+ const result=await issue(userId,req.user,{reportId:r._id,type:r.type,commentId:r.commentId,commentBody:comment?.body||r.commentSnapshot||'',reportReason:r.reason},req.body||{});
+ for(const c of result.result.issued.filter(x=>x.type==='removal')){
+  if(!hasPermission(req.user,'comments'))throw error(403,'Kommentarsbehörighet krävs.');
+  if(!c.revokedAt)await Model.updateOne({_id:r.commentId,userId,hidden:false},{$set:{hidden:true,moderationCaseId:c.id}});
+ }
+ await Report.updateOne({_id:r._id,...activeReports()},{$set:{status:'closed',read:true}});
+ res.json({ok:true,state:result.state});
+}));
+router.post('/users/:id/cases/:caseId/review',h(async(req,res)=>{
+ if(!validId(req.params.id)||!validId(req.params.caseId))throw error(404,'Beslutet hittades inte.');
+ const u=await readUser(req.params.id);assertTarget(u);const c=(u.moderationCases||[]).find(x=>x.id===req.params.caseId);
+ if(c?.type==='removal'&&req.body?.action!=='deny'&&!hasPermission(req.user,'comments'))throw error(403,'Kommentarsbehörighet krävs för att återställa kommentaren.');
+ const result=await review(req.params.id,req.params.caseId,req.user,req.body?.action,req.body?.reason);
+ for(const restored of result.result.restored)await model(restored.commentType).updateOne({_id:restored.commentId,userId:req.params.id,moderationCaseId:restored.id},{$set:{hidden:false},$unset:{moderationCaseId:1}});
+ res.json({ok:true,state:result.state});
+}));
+module.exports=router;

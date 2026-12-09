@@ -41,6 +41,6 @@ router.get('/:id/comments',h(async(req,res)=>{
 router.patch('/:id/comments/:commentId',h(async(req,res)=>{
  if(!validId(req.params.id)||!validId(req.params.commentId)||!req.is('application/json')||typeof req.body?.hidden!=='boolean')return res.status(400).json({error:'Ogiltig åtgärd.'});
  if(!await Confession.exists({_id:req.params.id,status:'published'}))return missing(res);
- const row=await Comment.findOneAndUpdate({_id:req.params.commentId,confessionId:req.params.id},{$set:{hidden:req.body.hidden}},{new:true});if(!row)return missing(res);res.json({ok:true});
+ const row=await Comment.findOneAndUpdate({_id:req.params.commentId,confessionId:req.params.id,...(req.body.hidden?{}:{moderationCaseId:null})},{$set:{hidden:req.body.hidden}},{new:true});if(!row)return missing(res);res.json({ok:true});
 }));
 module.exports=router;

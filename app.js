@@ -71,6 +71,8 @@ module.exports = function create({ withSite = false, compress = true, env = proc
   app.use('/api/comment-reports', require('./routes/comment-reports'));
   app.use('/api/admin/reports', requireAuth, require('./routes/comment-reports-admin'));
   app.use('/api/admin/confessions', requireAuth, require('./routes/confessions-admin'));
+  app.use('/api/auth/account-status', require('./routes/account-status'));
+  app.use('/api/admin/moderation', requireAuth, require('./routes/account-moderation-admin'));
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/admin', require('./routes/admin'));
   app.use('/api', require('./routes/public'));

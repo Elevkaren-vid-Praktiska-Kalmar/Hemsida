@@ -63,6 +63,7 @@ router.post('/logout',h(async(req,res)=>{
 }));
 router.get('/me',requireAuth,(req,res)=>res.json(publicProfile(req.user)));
 router.put('/profile',requireAuth,h(async(req,res)=>{
+  if(req.user.moderationState?.banned)return res.status(403).json({error:'Kontot är avstängt. Se Kontostatus.'});
   const profile=profileInput(req.body);
   if(!profile)return res.status(400).json({error:'Kontrollera namn, telefonnummer och klass.'});
 
@@ -72,6 +73,7 @@ router.put('/profile',requireAuth,h(async(req,res)=>{
 }));
 const avatarLimiter=rateLimit({windowMs:15*60000,limit:12,standardHeaders:true,legacyHeaders:false,message:{error:'För många bildändringar. Försök igen senare.'}});
 router.put('/avatar',requireAuth,avatarLimiter,h(async(req,res)=>{
+  if(req.user.moderationState?.banned)return res.status(403).json({error:'Kontot är avstängt. Se Kontostatus.'});
   const data=decodeAvatar(req.body?.image);
   if(!data)return res.status(400).json({error:'Välj en giltig JPG-bild som är högst 512 × 512 pixlar och 300 KB.'});
   const u=await User.findOneAndUpdate({_id:req.user._id},{$set:{avatarKey:crypto.randomBytes(16).toString('hex'),avatarData:data}},{new:true});
