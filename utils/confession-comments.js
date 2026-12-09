@@ -8,7 +8,7 @@ async function serializeComments(rows,account,admin=false){
  const people=new Map(authors.map(a=>[String(a._id),a]));
  return rows.filter(c=>admin||people.has(String(c.userId))).map(c=>{
   const a=people.get(String(c.userId));
-  return {id:String(c._id),body:c.body,likes:Number(c.likes)||0,createdAt:c.createdAt,hidden:c.hidden===true,own:!!account&&String(account._id)===String(c.userId),author:{name:a?.name||'Borttaget konto',schoolClass:a?.schoolClass||'',avatarUrl:avatarUrl(a)}};
+  return {id:String(c._id),body:c.body,likes:Number(c.likes)||0,createdAt:c.createdAt,hidden:c.hidden===true,...(admin?{decisionRemoval:!!c.moderationCaseId}:{}),own:!!account&&String(account._id)===String(c.userId),author:{name:a?.name||'Borttaget konto',schoolClass:a?.schoolClass||'',avatarUrl:avatarUrl(a)}};
  });
 }
 // Count and rank published replies in MongoDB, without returning private vote maps.
