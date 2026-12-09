@@ -21,8 +21,8 @@
     const cancel=()=>{if(timer!==null)clearTimeout(timer);timer=null;active=null;};
     row.tabIndex=0;row.setAttribute('aria-label','Kommentar. Håll ned, högerklicka eller tryck Enter för alternativ.');
     row.addEventListener('pointerdown',e=>{
-      if(!e.isPrimary||e.button!==0||interactive(e)){cancel();return;}
-      cancel();fired=false;active={id:e.pointerId,x:e.clientX,y:e.clientY};
+      fired=false;cancel();if(!e.isPrimary||e.button!==0||interactive(e))return;
+      active={id:e.pointerId,x:e.clientX,y:e.clientY};
       timer=setTimeout(()=>{timer=null;if(!active||!row.isConnected)return;active=null;fired=true;open();},550);
     });
     row.addEventListener('pointermove',e=>{if(active&&active.id===e.pointerId&&Math.hypot(e.clientX-active.x,e.clientY-active.y)>10)cancel();});
