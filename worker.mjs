@@ -55,7 +55,7 @@ export default {
     if (isApiRequest(pathname)) {
       // This object holds a connection and transient socket state only. The
       // versioned instance replaces the old HTTP bridge; content stays in Atlas.
-      const id = env.MONGODB_CONNECTION.idFromName("elevkaren-api-v4");
+      const id = env.MONGODB_CONNECTION.idFromName("elevkaren-api-v5");
       const api = env.MONGODB_CONNECTION.get(id);
       return api.fetch(request);
     }
