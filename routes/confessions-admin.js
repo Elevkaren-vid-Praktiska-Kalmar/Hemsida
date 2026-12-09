@@ -1,5 +1,7 @@
 const router=require('express').Router();
 const Confession=require('../models/Confession');
+const Comment=require('../models/ConfessionComment');
+const {validId,serializeComments}=require('../utils/confession-comments');
 const {requirePermission}=require('../middleware/auth');
 const {h}=require('../utils');
 const {monthKey,validMonth,textInput,serialize}=require('../utils/confessions');
@@ -28,6 +30,17 @@ router.delete('/:id',h(async(req,res)=>{
  const status=req.query.action==='reject'?'pending':req.query.action==='remove'?'published':null;
  if(!status)return res.status(400).json({error:'Ogiltig åtgärd.'});
  const row=await Confession.findOneAndDelete({_id:req.params.id,status});
- if(!row)return missing(res);res.json({ok:true});
+ if(!row)return missing(res);if(status==='published')await Comment.deleteMany({confessionId:row._id});res.json({ok:true});
+}));
+router.get('/:id/comments',h(async(req,res)=>{
+ if(!validId(req.params.id)||!await Confession.exists({_id:req.params.id,status:'published'}))return missing(res);
+ const page=Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1)),filter={confessionId:req.params.id};
+ const [rows,total]=await Promise.all([Comment.find(filter).sort({createdAt:-1,_id:-1}).skip((page-1)*25).limit(25).lean(),Comment.countDocuments(filter)]);
+ res.json({items:await serializeComments(rows,null,true),page,pages:Math.max(1,Math.ceil(total/25)),total});
+}));
+router.patch('/:id/comments/:commentId',h(async(req,res)=>{
+ if(!validId(req.params.id)||!validId(req.params.commentId)||!req.is('application/json')||typeof req.body?.hidden!=='boolean')return res.status(400).json({error:'Ogiltig åtgärd.'});
+ if(!await Confession.exists({_id:req.params.id,status:'published'}))return missing(res);
+ const row=await Comment.findOneAndUpdate({_id:req.params.commentId,confessionId:req.params.id},{$set:{hidden:req.body.hidden}},{new:true});if(!row)return missing(res);res.json({ok:true});
 }));
 module.exports=router;

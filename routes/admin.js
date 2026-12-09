@@ -19,6 +19,7 @@ const AccountAnalytics = require('../models/AccountAnalytics');
 const { validPassword, canManage, isAdmin, isProtectedAccount } = require('../utils/accounts');
 const Media = require('../models/Media');
 const Comment=require('../models/Comment');
+const ConfessionComment=require('../models/ConfessionComment');
 const {avatarUrl}=require('../utils/accounts');
 const {trashDates,activeMessages,liveTrash}=require('../utils/message-trash');
 
@@ -410,6 +411,7 @@ router.delete(
       await Session.deleteMany({userId:u._id});
       await AccountAnalytics.deleteMany({userId:u._id});
       await Comment.deleteMany({userId:u._id});
+      await ConfessionComment.deleteMany({userId:u._id});
     });
     res.json({ ok: true });
   })
