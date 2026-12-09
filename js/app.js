@@ -16,7 +16,7 @@
   let S = {}, account = null;
   const accountAvatar = a => /^\/api\/avatars\/[0-9a-f]{32}$/.test(a?.avatarUrl||'')?'<img src="'+esc(a.avatarUrl)+'" alt="">':esc((a?.firstName||a?.name||'?').slice(0,1)+(a?.lastName||'').slice(0,1));
   const accountLink = (small=false) => account ? '<a class="profile-avatar avatar-'+(['navy','wine','forest','violet'].includes(account.avatarColor)?account.avatarColor:'navy')+'" href="/profil" aria-label="Min profil" title="Min profil">'+accountAvatar(account)+'</a>' : '<a class="btn btn-outline'+(small?' btn-sm':'')+'" href="/login.html">Logga in</a>';
-  const NAV = [['/', 'Hem'], ['/om-oss.html', 'Om oss'], ['/styrelsen.html', 'Styrelsen'], ['/nyheter.html', 'Nyheter'], ['/galleri', 'Galleri'], ['/kontakt.html', 'Kontakt']];
+  const NAV = [['/', 'Hem'], ['/om-oss.html', 'Om oss'], ['/styrelsen.html', 'Styrelsen'], ['/nyheter.html', 'Nyheter'], ['/galleri', 'Galleri'], ['/confessions', 'Confessions'], ['/kontakt.html', 'Kontakt']];
 
   /* ---------- Header & footer (samma på alla sidor) ---------- */
   function buildChrome() {
@@ -67,7 +67,7 @@
     burger.addEventListener('click', () => setMenu(!hdr.classList.contains('open')));
     $('#nav').addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && hdr.classList.contains('open')) setMenu(false); });
-    matchMedia('(min-width: 1021px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+    matchMedia('(min-width: 1281px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
     document.querySelectorAll('[data-member-link]').forEach((a) => S.memberLink && (a.href = S.memberLink));
   }
   const social = () => [['Instagram', S.instagram], ['Facebook', S.facebook], ['TikTok', S.tiktok]].filter(([, u]) => u);
@@ -90,6 +90,7 @@
     setCookie('site_analytics_id', id, 30 * 24 * 60 * 60);
   }
   function loadTalkSilo() {
+    if(document.body.dataset.page==='confessions')return;
     if (document.querySelector('script[data-talksilo-consent]')) return;
     const script = document.createElement('script');
     script.async = true;
@@ -102,6 +103,7 @@
     document.querySelectorAll('script[data-talksilo-consent], iframe[src*="talksilo.com"], [id*="talksilo"], [class*="talksilo"]').forEach((element) => element.remove());
   }
   function sendAnalytics(payload) {
+    if(document.body.dataset.page==='confessions')return;
     if (S.analyticsEnabled === false || cookie('site_consent') !== 'all' || !cookie('site_analytics_id')) return;
     fetch('/api/analytics/event', {
       method: 'POST',
@@ -125,6 +127,7 @@
   }
 
   function startAnalytics() {
+    if(document.body.dataset.page==='confessions')return;
     if (cookie('site_consent') !== 'all') {
       analyticsActive = false;
       return;
