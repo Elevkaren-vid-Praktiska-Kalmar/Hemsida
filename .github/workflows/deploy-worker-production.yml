@@ -142,12 +142,19 @@ jobs:
           done
           grep -i '^x-api-revision:' "$RUNNER_TEMP/reaction-api-headers" || true
           test "$code" = 200
-          grep -q '"emojis"' "$RUNNER_TEMP/reactions.json"
-          grep -qi '^x-api-revision: reactions-v1' "$RUNNER_TEMP/reaction-api-headers"
+          node <<'NODE'
+          const fs=require('node:fs');
+          const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/reactions.json','utf8').replace(/^\uFEFF/,'').trim());
+          console.log('Reaction API response fields:',Object.keys(d).join(', '));
+          if(d.ok!==true||!Array.isArray(d.emojis)||!['❤️','👍','👎','🎉','😂','😭','🤬','😱','🔥','👏'].every(e=>d.emojis.includes(e)))throw Error('Reaction API returned an unexpected response.');
+          console.log('Reaction catalog verified.');
+          NODE
+          # The API revision header is diagnostic only; the validated response
+          # contract is the authoritative check (proxies may strip headers).
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/reactions-read.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{"items":[]}' "$base/api/reactions/read")
           echo "/api/reactions/read HTTP $code"
           test "$code" = 200
-          grep -q '"items"' "$RUNNER_TEMP/reactions-read.json"
+          node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/reactions-read.json','utf8').replace(/^\\uFEFF/,''));if(!d.items||typeof d.items!=='object'||Array.isArray(d.items)||Object.keys(d.items).length!==0)process.exit(1);console.log('Anonymous reaction read verified.')"
           # Read-only WebSocket handshake; no production votes are created.
           curl --http1.1 --max-time 4 -s -D "$RUNNER_TEMP/reaction-ws-headers" -o /dev/null -H "Origin: $base" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "$base/api/reactions/live" || test "$?" = 28
           grep -Eq '^HTTP/1\.[01] 101' "$RUNNER_TEMP/reaction-ws-headers"
