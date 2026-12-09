@@ -45,7 +45,7 @@ jobs:
         run: npm test
 
       - name: Verify reaction persistence in isolated MongoDB
-        run: RUN_REACTION_MONGO_TEST=1 node --test tests/reactions-mongodb.test.js
+        run: RUN_REACTION_MONGO_TEST=1 node --test tests/reactions-mongodb.test.js tests/confession-comments-mongodb.test.js
 
       - name: Build and verify the static asset output
         run: |
