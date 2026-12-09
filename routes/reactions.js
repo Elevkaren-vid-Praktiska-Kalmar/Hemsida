@@ -19,7 +19,7 @@ router.post('/read',readLimiter,h(async(req,res)=>{
  const result={};
  for(const type of TYPES){
   const wanted=[...byKey.values()].filter(x=>x.type===type);if(!wanted.length)continue;
-  const rows=await MODELS[type].find({_id:{$in:wanted.map(x=>x.id)},...visibility(type)}).select('_id postId +reactionVotes').lean();
+  const rows=await MODELS[type].find({_id:{$in:wanted.map(x=>x.id)},...visibility(type)}).select({_id:1,postId:1,reactionVotes:1}).lean();
   let parents=null;
   if(type==='comment'){
    const ids=[...new Set(rows.map(r=>String(r.postId)))];
@@ -45,7 +45,7 @@ router.put('/vote/:type/:id',voteLimiter,h(async(req,res)=>{
  // Bounded per-target storage. Existing voters may always change/remove their vote.
  if(emoji!==null)filter.$or=[{[path]:{$exists:true}},{$expr:{$lt:[{$size:{$objectToArray:{$ifNull:['$reactionVotes',{}]}}},MAX_VOTERS]}}];
  const update=emoji===null?{$unset:{[path]:1}}:{$set:{[path]:emoji}};
- const row=await Model.findOneAndUpdate(filter,update,{new:true,timestamps:false,runValidators:true}).select('_id +reactionVotes').lean();
+ const row=await Model.findOneAndUpdate(filter,update,{new:true,timestamps:false,runValidators:true}).select({_id:1,reactionVotes:1}).lean();
  if(!row){if(emoji!==null&&await Model.exists({_id:id,...visibility(type)}))return res.status(409).json({error:'Inlägget har nått gränsen för reaktioner.'});return notFound(res);}
  res.json(summarize(type,id,row.reactionVotes,token));
 }));
