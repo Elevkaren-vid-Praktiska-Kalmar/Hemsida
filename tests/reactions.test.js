@@ -22,26 +22,27 @@ test('per-content tokens do not become cross-content identifiers and only counts
  for(const M of [Post,Comment,Confession])assert.equal(M.schema.path('reactionVotes').options.select,false);
 });
 test('vote is atomic per target/token, idempotent and can change or remove choice without login',async()=>{
- const old=Post.findOneAndUpdate,oldExists=Post.exists,votes={},calls=[];
- try{Post.findOneAndUpdate=(q,u,o)=>{calls.push({q,u,o});for(const [k,v] of Object.entries(u.$set||{}))votes[k.split('.')[1]]=v;for(const k of Object.keys(u.$unset||{}))delete votes[k.split('.')[1]];return {select(){return this;},lean:async()=>({_id:id,reactionVotes:{...votes}})};};Post.exists=async()=>true;
+ const old=Post.collection.updateOne,oldRead=Post.collection.findOne,oldExists=Post.exists,votes={},calls=[];
+ try{Post.collection.updateOne=async(q,u)=>{calls.push({q,u});for(const [k,v] of Object.entries(u.$set||{}))votes[k.split('.')[1]]=v;for(const k of Object.keys(u.$unset||{}))delete votes[k.split('.')[1]];return {matchedCount:1};};Post.collection.findOne=async()=>({_id:id,reactionVotes:{...votes}});Post.exists=async()=>true;
  const call=async(emoji,t=token)=>{const res=response();await handler('put','/vote/:type/:id')({params:{type:'post',id},body:{emoji,token:t}},res,next);return res;};
- let res=await call('❤️');assert.equal(res.body.total,1);assert.equal(res.body.mine,'❤️');assert.equal(calls[0].q.status,'published');assert.equal(calls[0].o.timestamps,false);assert.ok(calls[0].q.$or);
+ let res=await call('❤️');assert.equal(res.body.total,1);assert.equal(res.body.mine,'❤️');assert.equal(calls[0].q.status,'published');assert.equal(String(calls[0].q._id),id);assert.ok(calls[0].q.$or);
  res=await call('❤️');assert.equal(res.body.total,1);res=await call('👍');assert.equal(res.body.counts['❤️'],0);assert.equal(res.body.counts['👍'],1);
  res=await call('😂',token2);assert.equal(res.body.total,2);res=await call(null);assert.equal(res.body.total,1);assert.equal(res.body.mine,null);
  res=await call('🧨');assert.equal(res.statusCode,400);res=await call('❤️','x');assert.equal(res.statusCode,400);
- }finally{Post.findOneAndUpdate=old;Post.exists=oldExists;}
+ }finally{Post.collection.updateOne=old;Post.collection.findOne=oldRead;Post.exists=oldExists;}
 });
 test('read excludes pending confessions, hidden comments and comments of unpublished articles',async()=>{
- const old={post:Post.find,comment:Comment.find,confession:Confession.find},queries=[];
+ const old={post:Post.collection.find,comment:Comment.collection.find,confession:Confession.collection.find,parent:Post.find},queries=[];
  const chain=rows=>({select(){return this;},lean:async()=>rows});
  try{
  Post.find=q=>{queries.push(['post',q]);return chain([]);};
- Comment.find=q=>{queries.push(['comment',q]);return chain([{_id:id,postId:other,reactionVotes:{}}]);};
- Confession.find=q=>{queries.push(['confession',q]);return chain([]);};
+ Post.collection.find=q=>{queries.push(['post',q]);return {toArray:async()=>[]};};
+ Comment.collection.find=q=>{queries.push(['comment',q]);return {toArray:async()=>[{_id:id,postId:other,reactionVotes:{}}]};};
+ Confession.collection.find=q=>{queries.push(['confession',q]);return {toArray:async()=>[]};};
  const res=response();await handler('post','/read')({body:{items:[{type:'post',id:other},{type:'comment',id},{type:'confession',id}]}},res,next);
  assert.deepEqual(res.body,{items:{}});assert.equal(queries.find(x=>x[0]==='comment')[1].hidden,false);assert.equal(queries.find(x=>x[0]==='confession')[1].status,'published');for(const q of queries.filter(x=>x[0]==='post'))assert.equal(q[1].status,'published');
  const invalid=response();await handler('post','/read')({body:{items:[{type:'post',id:{$ne:null}}]}},invalid,next);assert.equal(invalid.statusCode,400);
- }finally{Post.find=old.post;Comment.find=old.comment;Confession.find=old.confession;}
+ }finally{Post.collection.find=old.post;Comment.collection.find=old.comment;Confession.collection.find=old.confession;Post.find=old.parent;}
 });
 test('a comment on an unpublished article cannot be voted on',async()=>{
  const find=Comment.findOne,exists=Post.exists;
@@ -58,3 +59,5 @@ test('all public surfaces load shared reaction controls and every admin section 
 });
 
 test('Mongoose includes the private vote map explicitly in read and write projections',()=>{for(const Model of [Post,Comment,Confession]){for(const q of [Model.find({_id:id}).select({_id:1,postId:1,reactionVotes:1}),Model.findOneAndUpdate({_id:id},{$set:{['reactionVotes.'+voterKey('post',id,token)]:'❤️'}},{new:true}).select({_id:1,reactionVotes:1})]){q._applyPaths();assert.equal(q.projection().reactionVotes,1);q.cast(Model);}}});
+
+test('unconfirmed write never returns a successful reaction',async()=>{const update=Post.collection.updateOne,read=Post.collection.findOne;try{Post.collection.updateOne=async()=>({matchedCount:1});Post.collection.findOne=async()=>({_id:id,reactionVotes:{}});const res=response();await handler('put','/vote/:type/:id')({params:{type:'post',id},body:{emoji:'❤️',token}},res,next);assert.equal(res.statusCode,409);}finally{Post.collection.updateOne=update;Post.collection.findOne=read;}});

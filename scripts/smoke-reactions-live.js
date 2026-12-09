@@ -27,10 +27,10 @@ async function request(path,method='GET',body){
   const read=async own=>(await request('/api/reactions/read','POST',{items:[{...item,...(own?{token}:{})}]})).items[key];
   const before=await read(true);assert.ok(before,'Public content must be readable');assert.equal(before.mine,null);
   try{
-   const added=await request(path,'PUT',{token,emoji:'❤️'});assert.equal(added.mine,'❤️');assert.ok(added.counts['❤️']>=1);
+   const added=await request(path,'PUT',{token,emoji:'❤️'});assert.equal(added.mine,'❤️','Vote write response must confirm the new choice');assert.ok(added.counts['❤️']>=1);
    const fresh=await read(true);assert.equal(fresh.mine,'❤️','Vote must persist in database after a separate read');assert.ok(fresh.counts['❤️']>=1);
    const anonymous=await read(false);assert.equal(anonymous.mine,null);assert.ok(anonymous.counts['❤️']>=1);
-   const changed=await request(path,'PUT',{token,emoji:'👍'});assert.equal(changed.mine,'👍');
+   const changed=await request(path,'PUT',{token,emoji:'👍'});assert.equal(changed.mine,'👍','Changed vote response must confirm the new choice');
    assert.equal((await read(true)).mine,'👍','Changed vote must persist');
    console.log('Verified persistent anonymous '+item.type+' vote and independent reader.');
   }finally{

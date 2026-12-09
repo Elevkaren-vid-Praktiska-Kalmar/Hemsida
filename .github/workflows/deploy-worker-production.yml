@@ -132,7 +132,7 @@ jobs:
           check /js/comments.js 'initArticleComments' "$RUNNER_TEMP/comments.js"
           check /nyhet.html 'id="comments-section"' "$RUNNER_TEMP/article.html"
           check /api/health '"ok":true' "$RUNNER_TEMP/health.json"
-          check /js/reactions.js 'reaction-burst' "$RUNNER_TEMP/reactions.js"
+          check /js/reactions.js 'reaction-add-plus' "$RUNNER_TEMP/reactions.js"
           check /admin/ 'class="admin-nav-icon"' "$RUNNER_TEMP/admin-icons.html"
           for attempt in 1 2 3 4 5; do
             code=$(curl --max-time 25 -sS -H 'Cache-Control: no-cache' -D "$RUNNER_TEMP/reaction-api-headers" -o "$RUNNER_TEMP/reactions.json" -w '%{http_code}' "$base/api/reactions?deployment_check=$attempt")
@@ -159,7 +159,9 @@ jobs:
           curl --http1.1 --max-time 4 -s -D "$RUNNER_TEMP/reaction-ws-headers" -o /dev/null -H "Origin: $base" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "$base/api/reactions/live" || test "$?" = 28
           grep -Eq '^HTTP/1\.[01] 101' "$RUNNER_TEMP/reaction-ws-headers"
           echo "Reaction WebSocket handshake passed."
-          check /confessions 'id="confession-form"' "$RUNNER_TEMP/confessions.html"
+          check /confessions 'id="confession-dialog"' "$RUNNER_TEMP/confessions.html"
+          grep -q 'id="confession-open"' "$RUNNER_TEMP/confessions.html"
+          grep -q 'id="confession-form"' "$RUNNER_TEMP/confessions.html"
           check /js/confessions.js 'credentials:' "$RUNNER_TEMP/confessions.js"
           # Allow time for the newly deployed API instance to become active.
           for attempt in 1 2 3 4 5; do
