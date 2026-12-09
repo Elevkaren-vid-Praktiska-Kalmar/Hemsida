@@ -12,10 +12,10 @@ router.get('/',h(async(req,res)=>{
  const filter=trash?trashReports():activeReports();
  if(statuses.includes(req.query.status))filter.status=statusFilter(req.query.status);
  if(priorities.includes(req.query.priority))filter.priority=req.query.priority==='normal'?{$in:['normal',null]}:req.query.priority;
- const [rows,total,inboxCount,trashCount]=await Promise.all([Report.find(filter).select('+contactValue').sort(trash?{purgeAt:1,_id:1}:{createdAt:-1,_id:-1}).skip((page-1)*50).limit(50).lean(),Report.countDocuments(filter),Report.countDocuments(activeReports()),Report.countDocuments(trashReports())]);
+ const [rows,total,inboxCount,trashCount]=await Promise.all([Report.find(filter).select('+reporterName +contactValue').sort(trash?{purgeAt:1,_id:1}:{createdAt:-1,_id:-1}).skip((page-1)*50).limit(50).lean(),Report.countDocuments(filter),Report.countDocuments(activeReports()),Report.countDocuments(trashReports())]);
  const [news,replies]=await Promise.all([News.find({_id:{$in:rows.filter(r=>r.type==='news').map(r=>r.commentId)}}).select('body hidden').lean(),Reply.find({_id:{$in:rows.filter(r=>r.type==='confession').map(r=>r.commentId)}}).select('body hidden').lean()]);
  const comments=new Map([...news.map(c=>['news:'+c._id,c]),...replies.map(c=>['confession:'+c._id,c])]);
- const items=rows.map(r=>{const c=comments.get(r.type+':'+r.commentId);return {id:String(r._id),type:r.type,commentId:String(r.commentId),reason:r.reason,status:normalizedStatus(r.status),priority:r.priority||'normal',read:r.read===true,contactKind:r.contactKind||null,contactValue:r.contactValue||'',createdAt:r.createdAt,trashedAt:r.trashedAt,purgeAt:r.purgeAt,expiresAt:r.expiresAt,comment:c?{body:c.body,hidden:c.hidden}:null};});
+ const items=rows.map(r=>{const c=comments.get(r.type+':'+r.commentId);return {id:String(r._id),type:r.type,commentId:String(r.commentId),reason:r.reason,status:normalizedStatus(r.status),priority:r.priority||'normal',read:r.read===true,reporterName:r.reporterName||(r.contactKind==='name'?r.contactValue:'')||'',contactKind:r.contactKind||null,contactValue:r.contactValue||'',createdAt:r.createdAt,trashedAt:r.trashedAt,purgeAt:r.purgeAt,expiresAt:r.expiresAt,comment:c?{body:c.body,hidden:c.hidden}:null};});
  res.json({items,total,page,pages:Math.max(1,Math.ceil(total/50)),inboxCount,trashCount,canModerate:hasPermission(req.user,'comments')});
 }));
 router.patch('/:id',h(async(req,res)=>{

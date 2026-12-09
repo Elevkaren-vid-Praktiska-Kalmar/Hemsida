@@ -8,7 +8,7 @@ const {validId}=require('../utils/confession-comments');
 router.use((req,res,next)=>{res.set('Cache-Control','no-store');if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'Otillåten begäran.'});next();});
 router.post('/',rateLimit({windowMs:15*60000,limit:5,standardHeaders:true,legacyHeaders:false,message:{error:'För många rapporter. Försök igen om en stund.'}}),h(async(req,res)=>{
  const {type,commentId}=req.body||{},input=reportInput(req.body);
- if(!req.is('application/json')||!['news','confession'].includes(type)||!validId(commentId)||!input)return res.status(400).json({error:'Ange namn, giltig e-postadress eller telefonnummer och en anledning på 5–500 tecken.'});
+ if(!req.is('application/json')||!['news','confession'].includes(type)||!validId(commentId)||!input)return res.status(400).json({error:'Ange ditt namn, välj e-post eller telefonnummer, fyll i en giltig kontaktuppgift och skriv en anledning på 5–500 tecken.'});
  const Model=type==='news'?News:Reply,Parent=type==='news'?Post:Confession;
  const row=await Model.findOne({_id:commentId,hidden:false}).lean();
  if(!row||!await Parent.exists({_id:type==='news'?row.postId:row.confessionId,status:'published',publishedAt:{$lte:new Date()}}))return res.status(404).json({error:'Kommentaren är inte tillgänglig.'});
