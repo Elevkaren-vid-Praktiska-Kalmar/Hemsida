@@ -1,0 +1,52 @@
+const router=require('express').Router();
+const rateLimit=require('express-rate-limit');
+const Post=require('../models/Post'),Comment=require('../models/Comment'),Confession=require('../models/Confession');
+const {h}=require('../utils');
+const {EMOJIS,TYPES,validToken,validTarget,keyFor,voterKey,summarize}=require('../utils/reactions');
+const MODELS={post:Post,comment:Comment,confession:Confession};
+const MAX_VOTERS=5000;
+const published=()=>({status:'published',publishedAt:{$lte:new Date()}});
+const visibility=type=>type==='comment'?{hidden:false}:published();
+const notFound=res=>res.status(404).json({error:'Innehållet är inte längre tillgängligt.'});
+router.use((req,res,next)=>{res.set('Cache-Control','no-store');if(!['GET','HEAD'].includes(req.method)&&(!req.is('application/json')||req.get('sec-fetch-site')==='cross-site'))return res.status(400).json({error:'Ogiltig begäran.'});next();});
+router.get('/',(req,res)=>res.json({ok:true,emojis:EMOJIS}));
+const readLimiter=rateLimit({windowMs:60000,limit:600,standardHeaders:true,legacyHeaders:false,message:{error:'För många uppdateringar. Försök igen senare.'}});
+const voteLimiter=rateLimit({windowMs:60000,limit:120,standardHeaders:true,legacyHeaders:false,message:{error:'För många reaktioner. Försök igen om en stund.'}});
+router.post('/read',readLimiter,h(async(req,res)=>{
+ const items=req.body?.items;
+ if(!Array.isArray(items)||items.length>40||items.some(x=>!x||!validTarget(x.type,x.id)||(x.token!=null&&!validToken(x.token))))return res.status(400).json({error:'Ogiltigt urval.'});
+ const byKey=new Map(items.map(x=>[keyFor(x.type,x.id),x]));
+ const result={};
+ for(const type of TYPES){
+  const wanted=[...byKey.values()].filter(x=>x.type===type);if(!wanted.length)continue;
+  const rows=await MODELS[type].find({_id:{$in:wanted.map(x=>x.id)},...visibility(type)}).select('_id postId +reactionVotes').lean();
+  let parents=null;
+  if(type==='comment'){
+   const ids=[...new Set(rows.map(r=>String(r.postId)))];
+   parents=new Set((await Post.find({_id:{$in:ids},...published()}).select('_id').lean()).map(p=>String(p._id)));
+  }
+  for(const row of rows){
+   if(parents&&!parents.has(String(row.postId)))continue;
+   const id=String(row._id),key=keyFor(type,id);
+   result[key]=summarize(type,id,row.reactionVotes,byKey.get(key)?.token);
+  }
+ }
+ res.json({items:result});
+}));
+router.put('/vote/:type/:id',voteLimiter,h(async(req,res)=>{
+ const {type,id}=req.params,{token,emoji}=req.body||{};
+ if(!validTarget(type,id)||!validToken(token)||!(emoji===null||EMOJIS.includes(emoji)))return res.status(400).json({error:'Ogiltig reaktion.'});
+ const Model=MODELS[type],filter={_id:id,...visibility(type)};
+ if(type==='comment'){
+  const comment=await Comment.findOne(filter).select('postId').lean();
+  if(!comment||!await Post.exists({_id:comment.postId,...published()}))return notFound(res);
+ }
+ const path='reactionVotes.'+voterKey(type,id,token);
+ // Bounded per-target storage. Existing voters may always change/remove their vote.
+ if(emoji!==null)filter.$or=[{[path]:{$exists:true}},{$expr:{$lt:[{$size:{$objectToArray:{$ifNull:['$reactionVotes',{}]}}},MAX_VOTERS]}}];
+ const update=emoji===null?{$unset:{[path]:1}}:{$set:{[path]:emoji}};
+ const row=await Model.findOneAndUpdate(filter,update,{new:true,timestamps:false,runValidators:true}).select('_id +reactionVotes').lean();
+ if(!row){if(emoji!==null&&await Model.exists({_id:id,...visibility(type)}))return res.status(409).json({error:'Inlägget har nått gränsen för reaktioner.'});return notFound(res);}
+ res.json(summarize(type,id,row.reactionVotes,token));
+}));
+module.exports=router;

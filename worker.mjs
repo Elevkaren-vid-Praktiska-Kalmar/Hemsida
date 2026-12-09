@@ -13,6 +13,7 @@ const API_PORT = 8787;
 export class MongoDBConnection extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this.reactionContext=ctx;
 
     const app = createApp({ withSite: false, compress: false, env });
     const server = createServer(app);
@@ -21,9 +22,29 @@ export class MongoDBConnection extends DurableObject {
     server.listen(API_PORT);
   }
 
-  fetch(request) {
-    return handleAsNodeRequest(API_PORT, request);
+  async fetch(request) {
+    const url=new URL(request.url);
+    if(url.pathname==='/api/reactions/live'){
+      // An anonymous read-only invalidation channel. Never inspect the cookie
+      // or attach an account, voter token, IP address or message content.
+      if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});
+      if(request.headers.get('Origin')!==url.origin)return new Response('Forbidden',{status:403});
+      if(this.reactionContext.getWebSockets('reactions').length>=200)return new Response('Busy',{status:503});
+      const [client,server]=Object.values(new WebSocketPair());
+      this.reactionContext.acceptWebSocket(server,['reactions']);
+      return new Response(null,{status:101,webSocket:client});
+    }
+    const response=await handleAsNodeRequest(API_PORT, request);
+    const vote=/^\/api\/reactions\/vote\/(post|comment|confession)\/([a-f0-9]{24})$/.exec(url.pathname);
+    if(request.method==='PUT'&&vote&&response.ok){
+      const event=JSON.stringify({key:vote[1]+':'+vote[2]});
+      for(const ws of this.reactionContext.getWebSockets('reactions')){try{ws.send(event);}catch{}}
+    }
+    return response;
   }
+  webSocketMessage(ws){ws.close(1008,'Read-only channel');}
+  webSocketError(ws){try{ws.close(1011,'Connection error');}catch{}}
+  webSocketClose(ws,code,reason){if(ws.readyState!==3){try{if(code>=1000&&code<5000&&![1004,1005,1006,1015].includes(code))ws.close(code,reason);else ws.close();}catch{}}}
 }
 
 export default {

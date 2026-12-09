@@ -1,6 +1,7 @@
 const mongoose=require('mongoose');
 // Intentionally no userId, email, class, IP, cookie ID or user agent.
 const schema=new mongoose.Schema({
+ reactionVotes:{type:Map,of:String,select:false,default:undefined},
  body:{type:String,required:true,trim:true,maxlength:1000},
  status:{type:String,enum:['pending','published'],default:'pending',required:true},
  publishedAt:{type:Date,default:null},
