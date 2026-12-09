@@ -1,7 +1,8 @@
 const router=require('express').Router();
 const {requirePermission,hasPermission}=require('../middleware/auth');
 const {h}=require('../utils');
-const Report=require('../models/CommentReport'),News=require('../models/Comment'),Reply=require('../models/ConfessionComment');
+const Report=require('../models/CommentReport'),News=require('../models/Comment'),Reply=require('../models/ConfessionComment'),User=require('../models/User');
+const {isAdmin,isProtectedAccount}=require('../utils/accounts');
 const {validId}=require('../utils/confession-comments');
 const {statuses,priorities,activeReports,trashReports,retention,reportTrashDates,normalizedStatus,statusFilter}=require('../utils/report-inbox');
 const missing=res=>res.status(404).json({error:'Rapporten hittades inte.'});
@@ -15,7 +16,9 @@ router.get('/',h(async(req,res)=>{
  const [rows,total,inboxCount,trashCount]=await Promise.all([Report.find(filter).select('+reporterName +contactValue +subjectUserId +commentSnapshot').sort(trash?{purgeAt:1,_id:1}:{createdAt:-1,_id:-1}).skip((page-1)*50).limit(50).lean(),Report.countDocuments(filter),Report.countDocuments(activeReports()),Report.countDocuments(trashReports())]);
  const [news,replies]=await Promise.all([News.find({_id:{$in:rows.filter(r=>r.type==='news').map(r=>r.commentId)}}).select('body hidden userId').lean(),Reply.find({_id:{$in:rows.filter(r=>r.type==='confession').map(r=>r.commentId)}}).select('body hidden userId').lean()]);
  const comments=new Map([...news.map(c=>['news:'+c._id,c]),...replies.map(c=>['confession:'+c._id,c])]);
- const items=rows.map(r=>{const c=comments.get(r.type+':'+r.commentId);return {id:String(r._id),type:r.type,commentId:String(r.commentId),reason:r.reason,status:normalizedStatus(r.status),priority:r.priority||'normal',read:r.read===true,reporterName:r.reporterName||(r.contactKind==='name'?r.contactValue:'')||'',contactKind:r.contactKind||null,contactValue:r.contactValue||'',createdAt:r.createdAt,trashedAt:r.trashedAt,purgeAt:r.purgeAt,expiresAt:r.expiresAt,hasSubject:!!(c?.userId||r.subjectUserId),comment:c?{body:c.body,hidden:c.hidden}:r.commentSnapshot?{body:r.commentSnapshot,hidden:true,removed:true}:null};});
+ const people=hasPermission(req.user,'moderation')?await User.find({_id:{$in:rows.map(r=>comments.get(r.type+':'+r.commentId)?.userId||r.subjectUserId).filter(Boolean)}}).select('name schoolClass email role permissions selfRegistered').lean():[];
+ const byId=new Map(people.filter(u=>!isAdmin(u)&&!isProtectedAccount(u)).map(u=>[String(u._id),{id:String(u._id),name:u.name,schoolClass:u.schoolClass}]));
+ const items=rows.map(r=>{const c=comments.get(r.type+':'+r.commentId);return {id:String(r._id),type:r.type,commentId:String(r.commentId),reason:r.reason,status:normalizedStatus(r.status),priority:r.priority||'normal',read:r.read===true,reporterName:r.reporterName||(r.contactKind==='name'?r.contactValue:'')||'',contactKind:r.contactKind||null,contactValue:r.contactValue||'',createdAt:r.createdAt,trashedAt:r.trashedAt,purgeAt:r.purgeAt,expiresAt:r.expiresAt,subject:byId.get(String(c?.userId||r.subjectUserId))||null,hasSubject:!!(c?.userId||r.subjectUserId),comment:c?{body:c.body,hidden:c.hidden}:r.commentSnapshot?{body:r.commentSnapshot,hidden:true,removed:true}:null};});
  res.json({items,total,page,pages:Math.max(1,Math.ceil(total/50)),inboxCount,trashCount,canModerate:hasPermission(req.user,'comments'),canDiscipline:hasPermission(req.user,'moderation')});
 }));
 router.patch('/:id',h(async(req,res)=>{

@@ -56,6 +56,7 @@ async function review(userId,caseId,actor,action,body){
  const reason=clean(body,5,1000);if(!reason||!['accept','deny','revoke'].includes(action))throw error(400,'Välj ett beslut och skriv en motivering på 5–1000 tecken.');
  return mutate(userId,(cases,u,now)=>{
   const c=cases.find(x=>x.id===caseId);if(!c)throw error(404,'Beslutet hittades inte.');
+  if(c.revokedAt&&action!=='deny')return {unchanged:true,restored:c.type==='removal'?[c]:[]};
   if(action!=='revoke'&&c.appeal?.status!=='pending')throw error(409,'Överklagan har redan behandlats.');
   if(c.revokedAt)throw error(409,'Beslutet är redan återkallat.');
   const restored=[],by=String(actor._id);
