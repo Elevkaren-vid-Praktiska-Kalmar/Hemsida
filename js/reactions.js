@@ -48,6 +48,13 @@ async function vote(state,emoji,w){
  state.data=saved;}
  catch(error){state.data=previous;state.error=error.message;}finally{state.version++;state.busy=false;paint(state);schedule();}
 }
+function reactionFace(){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),face=document.createElementNS(ns,'path');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','reaction-add-emoji');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+ face.setAttribute('fill','currentColor');face.setAttribute('fill-rule','evenodd');
+ face.setAttribute('d','M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21ZM8.5 6.7a1.35 1.6 0 1 0 0 3.2 1.35 1.6 0 0 0 0-3.2Zm7 0a1.35 1.6 0 1 0 0 3.2 1.35 1.6 0 0 0 0-3.2ZM5.2 12.4Q12 14.5 18.8 12.4Q19.5 12.2 19.3 13Q18.4 19 12 19Q5.6 19 4.7 13Q4.5 12.2 5.2 12.4ZM6.5 14.1Q12 15.6 17.5 14.1Q16.5 16.4 12 16.4Q7.5 16.4 6.5 14.1Z');
+ svg.append(face);return svg;
+}
 function mount(root){
  if(root.dataset.reactionMounted)return;
  const key=root.dataset.reactionType+':'+root.dataset.reactionId;if(!valid.test(key))return;
@@ -56,7 +63,7 @@ function mount(root){
  const compact=el('div','reaction-compact'),trigger=el('button','reaction-add'),summary=el('div','reaction-summary'),picker=el('div','reaction-picker'),bar=el('div','reaction-bar'),heading=el('div','reaction-heading'),total=el('span','reaction-total','Reaktioner'),note=el('span','reaction-hint','Välj en emoji'),status=el('div','reaction-status');
  trigger.type='button';trigger.title='Lägg till eller ändra reaktion';trigger.setAttribute('aria-label','Lägg till reaktion');trigger.setAttribute('aria-expanded','false');
  const pickerId='reaction-picker-'+(++nextPickerId);picker.id=pickerId;trigger.setAttribute('aria-controls',pickerId);picker.hidden=true;summary.hidden=true;summary.setAttribute('aria-label','De mest populära reaktionerna');
- const smile=el('span','reaction-add-emoji','😁'),plus=el('span','reaction-add-plus','+');smile.setAttribute('aria-hidden','true');plus.setAttribute('aria-hidden','true');trigger.append(smile,plus);
+ const smile=reactionFace(),plus=el('span','reaction-add-plus','+');smile.setAttribute('aria-hidden','true');plus.setAttribute('aria-hidden','true');trigger.append(smile,plus);
  status.setAttribute('role','status');bar.setAttribute('role','group');bar.setAttribute('aria-label','Reagera på innehållet');heading.append(total,note);compact.append(trigger,summary);picker.append(heading,bar);
  const w={root,trigger,summary,picker,total,status,buttons:null,signature:null};
  trigger.onclick=()=>togglePicker(w,picker.hidden,true);
