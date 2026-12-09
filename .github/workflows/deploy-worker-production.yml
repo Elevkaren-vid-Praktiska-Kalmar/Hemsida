@@ -134,7 +134,16 @@ jobs:
           check /api/health '"ok":true' "$RUNNER_TEMP/health.json"
           check /js/reactions.js 'reaction-burst' "$RUNNER_TEMP/reactions.js"
           check /admin/ 'class="admin-nav-icon"' "$RUNNER_TEMP/admin-icons.html"
-          check /api/reactions '"emojis"' "$RUNNER_TEMP/reactions.json"
+          for attempt in 1 2 3 4 5; do
+            code=$(curl --max-time 25 -sS -H 'Cache-Control: no-cache' -D "$RUNNER_TEMP/reaction-api-headers" -o "$RUNNER_TEMP/reactions.json" -w '%{http_code}' "$base/api/reactions?deployment_check=$attempt")
+            echo "/api/reactions HTTP $code (attempt $attempt)"
+            if [ "$code" = 200 ]; then break; fi
+            if [ "$attempt" != 5 ]; then sleep 5; fi
+          done
+          grep -i '^x-api-revision:' "$RUNNER_TEMP/reaction-api-headers" || true
+          test "$code" = 200
+          grep -q '"emojis"' "$RUNNER_TEMP/reactions.json"
+          grep -qi '^x-api-revision: reactions-v1' "$RUNNER_TEMP/reaction-api-headers"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/reactions-read.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{"items":[]}' "$base/api/reactions/read")
           echo "/api/reactions/read HTTP $code"
           test "$code" = 200
