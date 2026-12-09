@@ -12,7 +12,7 @@
     $('register-bar').classList.toggle('complete',two);
     error(re,'');
   }
-  function mode(on){challenge=null;otp.hidden=true;otp.reset();login.hidden=on;register.hidden=!on;$('login-switch').hidden=on;document.querySelector('.login-card h1').textContent=on?'Skapa konto':'Logga in';document.querySelector('.login-card .sub').textContent=on?'Välkommen till elevkårens digitala gemenskap.':'Logga in för att hantera din profil och dina inställningar.';error(re,'');error(err,'');if(on){step(false);$('firstName').focus();}else $('email').focus();}
+  function mode(on){challenge=null;otp.hidden=true;otp.reset();error(otpError,'');$('login-otp').inputMode='numeric';$('login-otp').placeholder='000000';$('use-recovery').textContent='Använd en reservkod';login.hidden=on;register.hidden=!on;$('login-switch').hidden=on;document.querySelector('.login-card h1').textContent=on?'Skapa konto':'Logga in';document.querySelector('.login-card .sub').textContent=on?'Välkommen till elevkårens digitala gemenskap.':'Logga in för att hantera din profil och dina inställningar.';error(re,'');error(err,'');if(on){step(false);$('firstName').focus();}else $('email').focus();}
   $('show-register').onclick=()=>mode(true);$('show-login').onclick=()=>mode(false);
   $('register-next').onclick=()=>{for(const el of $('register-step-one').querySelectorAll('input'))if(!el.reportValidity())return;step(true);$('reg-password').focus();};
   $('register-back').onclick=()=>step(false);

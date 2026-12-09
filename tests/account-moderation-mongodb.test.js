@@ -28,10 +28,10 @@ test('real Express + MongoDB: report sanctions, atomic three-warning ban, privat
   const call=async(p,method='GET',body,token)=>{const response=await fetch(base+p,{method,headers:{...(token?{Cookie:token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};};
   const factorToken=await cookie(factorUser);
   const setup=await call('/api/auth/2fa/setup','POST',{password:'test-password-123'},factorToken);assert.equal(setup.status,200,JSON.stringify(setup.body));assert.ok(setup.body.qr.startsWith('data:image/svg+xml;base64,'));
-  const step=Math.floor(Date.now()/30000),code=totp.codeAt(setup.body.secret,step);
+  const step=Math.floor(Date.now()/30000),code=totp.codeAt(setup.body.secret,step);assert.equal((await call('/api/auth/2fa/enable','POST',{password:'test-password-123',code:'invalid'},factorToken)).status,400);
   const enabled=await call('/api/auth/2fa/enable','POST',{password:'test-password-123',code},factorToken);assert.equal(enabled.status,200,JSON.stringify(enabled.body));assert.equal(enabled.body.recoveryCodes.length,8);
   assert.equal((await call('/api/auth/me','GET',undefined,factorToken)).status,401);
-  const login=await call('/api/auth/login','POST',{email:factorUser.email,password:'test-password-123'});assert.equal(login.body.twoFactorRequired,true);assert.ok(login.body.challenge);
+  const login=await call('/api/auth/login','POST',{email:factorUser.email,password:'test-password-123'});assert.equal(login.body.twoFactorRequired,true);assert.ok(login.body.challenge);assert.equal((await call('/api/auth/me','GET',undefined,'token='+login.body.challenge)).status,401);
   const verifyFactor=c=>call('/api/auth/login/2fa','POST',{challenge:login.body.challenge,code:c});
   assert.equal((await verifyFactor(code)).status,400);
   const next=totp.codeAt(setup.body.secret,step+1);assert.equal((await verifyFactor(next)).status,200);assert.equal((await verifyFactor(next)).status,400);

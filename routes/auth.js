@@ -117,7 +117,7 @@ router.post('/2fa/enable',requireAuth,factorLimiter,h(async(req,res)=>{
  const recovery=totp.recoveryCodes();
  const fresh=await User.findOneAndUpdate({...versionFilter(u),twoFactorEnabled:{$ne:true},twoFactorPending:u.twoFactorPending,twoFactorPendingSid:req.session.sid,twoFactorPendingExpires:{$gt:new Date()}},{$set:{twoFactorEnabled:true,twoFactorSecret:u.twoFactorPending,twoFactorLastStep:step,twoFactorRecovery:recovery.map(totp.recoveryDigest)},$unset:{twoFactorPending:1,twoFactorPendingSid:1,twoFactorPendingExpires:1,twoFactorAttemptWindow:1,twoFactorAttempts:1},$inc:{authVersion:1}},{new:true});
  if(!fresh)return res.status(409).json({error:'Installationen ändrades. Börja om.'});
- await Session.deleteMany({userId:u._id});
+ await Session.deleteMany({userId:u._id,version:{$ne:fresh.authVersion}});
  await signIn(req,res,fresh,{recoveryCodes:recovery});
 }));
 router.post('/2fa/disable',requireAuth,factorLimiter,h(async(req,res)=>{
@@ -126,7 +126,7 @@ router.post('/2fa/disable',requireAuth,factorLimiter,h(async(req,res)=>{
  if(!await consumeFactor(u,req.body.code))return res.status(400).json({error:'Koden är felaktig eller har redan använts.'});
  const fresh=await User.findOneAndUpdate({...versionFilter(u),twoFactorEnabled:true,twoFactorSecret:u.twoFactorSecret},{$set:{twoFactorEnabled:false},$unset:{twoFactorSecret:1,twoFactorRecovery:1,twoFactorLastStep:1,twoFactorPending:1,twoFactorPendingSid:1,twoFactorPendingExpires:1,twoFactorAttemptWindow:1,twoFactorAttempts:1},$inc:{authVersion:1}},{new:true});
  if(!fresh)return res.status(409).json({error:'Kontot ändrades. Försök igen.'});
- await Session.deleteMany({userId:u._id});
+ await Session.deleteMany({userId:u._id,version:{$ne:fresh.authVersion}});
  await signIn(req,res,fresh);
 }));
 router.post('/logout',h(async(req,res)=>{
