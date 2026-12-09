@@ -20,6 +20,7 @@ const { h, str, isEmail } = require('../utils');
 const { normalizeMemberInput, submitMemberToEbas } = require('../services/ebas');
 
 router.use('/gallery',require('./gallery-public'));
+router.use('/confessions',require('./confessions-public'));
 const published = () => ({ status: 'published', publishedAt: { $lte: new Date() } });
 
 router.get(
@@ -55,7 +56,7 @@ function analyticsPath(value) {
   const raw = String(value || '').slice(0, 240);
   if (!raw.startsWith('/') || raw.startsWith('//')) return '';
   const clean = raw.split(/[?#]/)[0].replace(/\/{2,}/g, '/');
-  if (/^\/(?:admin|api|login|profil)(?:\/|\.html$|$)/i.test(clean)) return '';
+  if (/^\/(?:admin|api|login|profil|confessions)(?:\/|\.html$|$)/i.test(clean)) return '';
   return clean.replace(/[^a-zA-Z0-9/_\-.åäöÅÄÖ]/g, '').slice(0, 180) || '/';
 }
 

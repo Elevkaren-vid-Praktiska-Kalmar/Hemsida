@@ -46,7 +46,9 @@
       "/villkor/",
       "/404",
       "/galleri",
-      "/galleri/"
+      "/galleri/",
+      "/confessions",
+      "/confessions/"
     ],
     "not_found_handling": "404-page",
     "html_handling": "none"
