@@ -1,0 +1,10 @@
+const router=require('express').Router();
+const rateLimit=require('express-rate-limit');
+const {requireAuth}=require('../middleware/auth');
+const {h}=require('../utils');
+const {readUser,validId,appeal,ownCase}=require('../utils/account-moderation');
+const {summarize,commentRestriction}=require('../utils/moderation-state');
+router.use(requireAuth,(req,res,next)=>{res.set('Cache-Control','no-store');if(!['GET','HEAD'].includes(req.method)&&(!req.is('application/json')||req.get('sec-fetch-site')==='cross-site'))return res.status(400).json({error:'Ogiltig begäran.'});next();});
+router.get('/',h(async(req,res)=>{const u=await readUser(req.user._id);if(!u)return res.status(404).json({error:'Kontot hittades inte.'});const cases=u.moderationCases||[];res.json({state:summarize(cases),restriction:commentRestriction(u),items:cases.slice().reverse().map(ownCase)});}));
+router.post('/appeals/:id',rateLimit({windowMs:15*60000,limit:10,standardHeaders:true,legacyHeaders:false}),h(async(req,res)=>{if(!validId(req.params.id))return res.status(404).json({error:'Beslutet hittades inte.'});await appeal(req.user._id,req.params.id,req.body?.body);res.status(201).json({ok:true});}));
+module.exports=router;

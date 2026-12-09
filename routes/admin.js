@@ -576,7 +576,7 @@ router.get('/comments',requirePermission('comments'),h(async(req,res)=>{
 router.patch('/comments/:id',requirePermission('comments'),h(async(req,res)=>{
   if(typeof req.body?.hidden!=='boolean')return res.status(400).json({error:'Ogiltigt val.'});
   const Model=req.query.type==='confession'?ConfessionComment:Comment;
-  const row=await Model.findByIdAndUpdate(req.params.id,{$set:{hidden:req.body.hidden}},{new:true});
+  const row=await Model.findOneAndUpdate({_id:req.params.id,...(req.body.hidden?{}:{moderationCaseId:null})},{$set:{hidden:req.body.hidden}},{new:true});
   row?res.json({ok:true}):notFound(res);
 }));
 router.get('/avatars',requirePermission('avatars'),h(async(req,res)=>{

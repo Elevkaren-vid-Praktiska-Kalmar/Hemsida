@@ -304,6 +304,7 @@ router.get('/posts/:slug/comments',h(async(req,res)=>{
   })});
 }));
 router.post('/posts/:slug/comments',requireAuth,commentLimiter,h(async(req,res)=>{
+  if(require('../utils/moderation-state').blockComment(req.user,res))return;
   if(!req.is('application/json')||req.get('sec-fetch-site')==='cross-site')return res.status(400).json({error:'Ogiltig begäran.'});
   const body=typeof req.body?.body==='string'?req.body.body.trim():'';
   if(!body||body.length>1000||req.body.publicConfirmed!==true)return res.status(400).json({error:'Skriv en kommentar och bekräfta att den blir offentlig.'});

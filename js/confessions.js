@@ -60,7 +60,7 @@ function replies(c){
   if(!loaded){await load(true);}else{if(!reply)await buildComposer(previewData||{});preview.hidden= !panel.hidden;}
   if(reply&&!panel.hidden)composer.querySelector('textarea')?.focus();
  }
- toggle.onclick=async()=>{try{const account=await getProfile();if(!account){window.commentActions.login(toggle);return;}if(!panel.hidden&&wantReply){closePanel();return;}await showAll(true);}catch(error){feedback.textContent=error.message;}};
+ toggle.onclick=async()=>{try{const account=await getProfile();if(!account){window.commentActions.login(toggle);return;}if(account.commentRestriction){panel.hidden=false;composer.hidden=false;composer.replaceChildren(el('strong',account.commentRestriction.type==='ban'?'Kontot är avstängt':'Du har en aktiv skrivspärr'),el('p','Du kan läsa beslutet och överklaga under Kontostatus.'));const link=el('a','Öppna Kontostatus','btn btn-wine');link.href='/profil#kontostatus';composer.append(link);toggle.setAttribute('aria-expanded','true');updateExpand();return;}if(!panel.hidden&&wantReply){closePanel();return;}await showAll(true);}catch(error){feedback.textContent=error.message;}};
  function closePanel(){panel.hidden=true;preview.hidden=false;toggle.setAttribute('aria-expanded','false');updateExpand();}
  expand.onclick=()=>showAll(false);collapse.onclick=closePanel;
  loadMore.onclick=()=>{loadMore.textContent='Visa fler kommentarer';load(!loaded);};root.refreshPreview=loadPreview;

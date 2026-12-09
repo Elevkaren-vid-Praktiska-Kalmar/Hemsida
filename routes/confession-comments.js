@@ -33,6 +33,7 @@ router.get('/:id/comments',h(async(req,res)=>{
  res.json({comments,ownComment,topComment,total,hasMore:data.rows.length>25,canReply:!!account&&!own,signedIn:!!account});
 }));
 router.post('/:id/comments',requireAuth,limiter,h(async(req,res)=>{
+ if(require('../utils/moderation-state').blockComment(req.user,res))return;
  const id=req.params.id,body=cleanBody(req.body?.body);
  if(!req.is('application/json')||!body||req.body.publicConfirmed!==true)return res.status(400).json({error:'Skriv en kommentar och bekräfta att dina profiluppgifter visas offentligt.'});
  if(!validId(id)||!await Confession.exists(published(id)))return missing(res);

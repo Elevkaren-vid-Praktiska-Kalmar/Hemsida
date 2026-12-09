@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const {moderationCase,moderationState}=require('./moderation-schema');
 
 const PERMISSION_KEYS = Object.freeze([
   'dashboard',
@@ -15,6 +16,7 @@ const PERMISSION_KEYS = Object.freeze([
   'analytics',
   'comments',
   'reports',
+  'moderation',
   'avatars',
   'sessions',
 ]);
@@ -35,6 +37,9 @@ const schema = new mongoose.Schema(
     personalAnalytics: { type: Boolean, default: false },
     analyticsConsentAt: {type: Date, default: null},
     authVersion: { type: Number, default: 0 },
+    moderationVersion:{type:Number,default:0},
+    moderationCases:{type:[moderationCase],select:false,default:undefined},
+    moderationState:{type:moderationState,default:undefined},
     avatarColor: { type: String, enum: ['navy','wine','forest','violet'], default: 'navy' },
     avatarKey: {type:String,default:'',index:true},
     avatarData: {type:Buffer,select:false},
@@ -45,6 +50,8 @@ const schema = new mongoose.Schema(
   { timestamps: true }
 );
 
+schema.index({'moderationState.banned':1});
+schema.index({'moderationState.pendingAppeals':1});
 const User = mongoose.model('User', schema);
 User.PERMISSION_KEYS = PERMISSION_KEYS;
 

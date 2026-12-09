@@ -1,0 +1,60 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const mongoose=require('mongoose');const jwt=require('jsonwebtoken');const crypto=require('node:crypto');
+const User=require('../models/User'),Session=require('../models/Session'),Post=require('../models/Post'),Comment=require('../models/Comment'),Confession=require('../models/Confession'),Reply=require('../models/ConfessionComment'),Report=require('../models/CommentReport');
+test('real Express + MongoDB: report sanctions, atomic three-warning ban, private appeals and restoration',{skip:process.env.RUN_REACTION_MONGO_TEST!=='1',timeout:60000},async()=>{
+ const oldSecret=process.env.JWT_SECRET,oldUri=process.env.MONGODB_URI;
+ process.env.JWT_SECRET='account-moderation-ci-secret';process.env.MONGODB_URI='mongodb://127.0.0.1:27017';
+ await mongoose.connect(process.env.MONGODB_URI,{dbName:'moderation_ci_'+process.pid,serverSelectionTimeoutMS:10000});
+ const seed=require.resolve('../config/seed');require(seed);const oldSeed=require.cache[seed].exports;require.cache[seed].exports=async()=>{};
+ let server;
+ try{
+  const actor=await User.create({name:'CI Moderator',email:'mod@example.invalid',passwordHash:'test',permissions:{moderation:true,reports:true,comments:true}});
+  const reportOnly=await User.create({name:'CI Report Reader',email:'report@example.invalid',passwordHash:'test',permissions:{reports:true}});
+  const target=await User.create({name:'CI Student',email:'student@example.invalid',passwordHash:'test',selfRegistered:true});
+  const other=await User.create({name:'Other Student',email:'other@example.invalid',passwordHash:'test',selfRegistered:true});
+  async function cookie(u){const sid=crypto.randomUUID();await Session.create({sid,userId:u._id,version:u.authVersion||0,expiresAt:new Date(Date.now()+3600000)});return 'token='+jwt.sign({id:String(u._id),sid},process.env.JWT_SECRET,{algorithm:'HS256',expiresIn:'1h'});}
+  const [staff,reader,student,stranger]=await Promise.all([actor,reportOnly,target,other].map(cookie));
+  const post=await Post.create({title:'CI',slug:'ci-moderation',status:'published',publishedAt:new Date(0)});
+  const conf=await Confession.create({body:'CI',status:'published',publishedAt:new Date(0),month:'1970-01'});
+  const c1=await Comment.create({postId:post._id,userId:target._id,body:'First comment'}),c2=await Comment.create({postId:post._id,userId:target._id,body:'Second comment'}),c3=await Reply.create({confessionId:conf._id,userId:target._id,body:'Third comment'});
+  async function report(type,c){const id=new mongoose.Types.ObjectId();return Report.create({_id:id,type,commentId:c._id,reporterId:id,subjectUserId:c.userId,commentSnapshot:c.body,reporterName:'PRIVATE REPORTER',contactKind:'email',contactValue:'secret@example.invalid',reason:'Report evidence',expiresAt:new Date(Date.now()+86400000)});}
+  const [r1,r2,r3,duplicate]=await Promise.all([report('news',c1),report('news',c2),report('confession',c3),report('news',c1)]);
+  const app=require('../app')({withSite:false,compress:false});server=app.listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));
+  const base='http://127.0.0.1:'+server.address().port;
+  const call=async(p,method='GET',body,token)=>{const response=await fetch(base+p,{method,headers:{...(token?{Cookie:token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};};
+  const action=(r,body,token=staff)=>call('/api/admin/moderation/reports/'+r._id,'POST',body,token);
+  const own=()=>call('/api/auth/account-status','GET',undefined,student);
+  const decision=(c,action,reason='Reviewed carefully')=>call('/api/admin/moderation/users/'+target._id+'/cases/'+c.id+'/review','POST',{action,reason},staff);
+  const appeal=(c,token=student)=>call('/api/auth/account-status/appeals/'+c.id,'POST',{body:'I believe the decision should be reconsidered.'},token);
+  assert.equal((await call('/api/auth/account-status')).status,401);assert.equal((await call('/api/admin/moderation','GET',undefined,student)).status,403);
+  const initial=await own();assert.equal(initial.status,200);assert.equal(initial.body.items.length,0);
+  assert.equal((await action(r1,{warning:true,reason:'First rule violation'},reader)).status,403);
+  const first=await action(r1,{warning:true,mute:'24h',remove:true,reason:'First rule violation'});assert.equal(first.status,200,JSON.stringify(first.body));assert.equal(first.body.state.warningCount,1);
+  assert.equal((await Comment.findById(c1._id)).hidden,true);assert.equal((await call('/api/posts/ci-moderation/comments','POST',{body:'Blocked comment',publicConfirmed:true},student)).body.code,'ACCOUNT_MUTED');
+  assert.equal((await call('/api/confessions/'+conf._id+'/comments','POST',{body:'Blocked reply',publicConfirmed:true},student)).body.code,'ACCOUNT_MUTED');
+  assert.equal((await action(duplicate,{warning:true,reason:'Duplicate warning attempt'})).status,409);
+  const two=await Promise.all([action(r2,{warning:true,reason:'Second rule violation'}),action(r3,{warning:true,reason:'Third rule violation'})]);assert.deepEqual(two.map(x=>x.status),[200,200],JSON.stringify(two));
+  let state=(await own()).body;assert.equal(state.state.warningCount,3);assert.equal(state.state.banned,true);assert.equal(state.items.filter(x=>x.type==='ban').length,1);assert.equal(state.restriction.type,'ban');
+  assert.equal((await action(r3,{warning:true,reason:'Retry'})).status,200);assert.equal((await own()).body.state.warningCount,3);
+  assert.equal((await call('/api/posts/ci-moderation/comments','POST',{body:'Blocked comment',publicConfirmed:true},student)).body.code,'ACCOUNT_BANNED');
+  assert.equal((await call('/api/auth/me','GET',undefined,student)).body.commentRestriction.type,'ban');
+  assert.equal((await call('/api/auth/profile','PUT',{firstName:'New',lastName:'Name',phone:'123456789',schoolClass:'CI'},student)).status,403);
+  assert.doesNotMatch(JSON.stringify(state),/PRIVATE REPORTER|secret@example.invalid|issuedBy|reportReason|reviewedBy/);
+  const warning=state.items.find(x=>x.type==='warning'&&x.commentBody==='First comment'),mute=state.items.find(x=>x.type==='mute'),removal=state.items.find(x=>x.type==='removal');
+  assert.equal((await appeal(warning,stranger)).status,404);assert.equal((await appeal(warning)).status,201);assert.equal((await appeal(warning)).status,409);
+  const queue=await call('/api/admin/moderation?mode=appeals','GET',undefined,staff);assert.equal(queue.status,200);assert.equal(queue.body.items[0].id,String(target._id));assert.equal(queue.body.items[0].state.pendingAppeals,1);
+  const banned=await call('/api/admin/moderation?mode=bans','GET',undefined,staff);assert.equal(banned.body.items[0].id,String(target._id));
+  const details=await call('/api/admin/moderation/users/'+target._id,'GET',undefined,staff);assert.equal(details.status,200);assert.ok(details.body.items.some(c=>c.reportReason==='Report evidence'));
+  assert.equal((await decision(warning,'accept')).status,200);
+  state=(await own()).body;assert.equal(state.state.warningCount,2);assert.equal(state.state.banned,false);assert.equal(state.restriction.type,'mute');assert.equal(state.items.find(x=>x.id===warning.id).appeal.status,'accepted');
+  assert.equal((await appeal(mute)).status,201);assert.equal((await decision(mute,'deny','Mute remains justified')).status,200);
+  state=(await own()).body;assert.equal(state.items.find(x=>x.id===mute.id).appeal.status,'denied');assert.equal(state.items.find(x=>x.id===mute.id).appeal.decisionReason,'Mute remains justified');assert.equal(state.restriction.type,'mute');
+  assert.equal((await decision(mute,'revoke')).status,200);assert.equal((await own()).body.restriction,null);
+  assert.equal((await appeal(removal)).status,201);assert.equal((await decision(removal,'accept')).status,200);assert.equal((await Comment.findById(c1._id)).hidden,false);
+  assert.equal((await call('/api/posts/ci-moderation/comments','POST',{body:'Allowed again',publicConfirmed:true},student)).status,201);
+  assert.equal((await call('/api/auth/account-status','GET',undefined,stranger)).body.items.length,0);
+  assert.equal((await User.findById(target._id).lean()).moderationCases,undefined);
+  assert.equal((await call('/api/admin/moderation/users/'+actor._id,'GET',undefined,staff)).status,403);
+ }finally{if(server)await new Promise(ok=>server.close(ok));require.cache[seed].exports=oldSeed;await mongoose.connection.dropDatabase();await mongoose.disconnect();if(oldSecret===undefined)delete process.env.JWT_SECRET;else process.env.JWT_SECRET=oldSecret;if(oldUri===undefined)delete process.env.MONGODB_URI;else process.env.MONGODB_URI=oldUri;}
+});

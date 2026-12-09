@@ -129,6 +129,8 @@ jobs:
             grep -q "$marker" "$output"
           }
           check /profil 'id="profile-content"' "$RUNNER_TEMP/profile.html"
+          grep -q 'id="kontostatus"' "$RUNNER_TEMP/profile.html"
+          check '/js/profile.js?v=6' 'loadAccountStatus' "$RUNNER_TEMP/profile-status.js"
           check /profil.html 'id="profile-content"' "$RUNNER_TEMP/profile-explicit.html"
           check /login 'id="login-form"' "$RUNNER_TEMP/login.html"
           check /js/account-api.js 'readAccountResponse' "$RUNNER_TEMP/account-api.js"
@@ -192,9 +194,9 @@ jobs:
           # Read-only comment check, never post a real student's reply.
           node scripts/smoke-confession-comments.js "$base"
           # Invalid guest report: must reach validation without logging in, and never write real reports.
-          check '/js/comments.js?v=20' 'report-name' "$RUNNER_TEMP/report-client.js"
-          grep -q '/js/comments.js?v=20' "$RUNNER_TEMP/confessions.html"
-          grep -q '/js/comments.js?v=20' "$RUNNER_TEMP/article.html"
+          check '/js/comments.js?v=21' 'report-name' "$RUNNER_TEMP/report-client.js"
+          grep -q '/js/comments.js?v=21' "$RUNNER_TEMP/confessions.html"
+          grep -q '/js/comments.js?v=21' "$RUNNER_TEMP/article.html"
           grep -q 'reporterName:name.value' "$RUNNER_TEMP/report-client.js"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/guest-report-invalid.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$base/api/comment-reports")
           echo "Guest report validation HTTP $code"
