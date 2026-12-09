@@ -25,7 +25,6 @@ const {trashDates,activeMessages,liveTrash}=require('../utils/message-trash');
 router.use(requireAuth);
 router.use((req,res,next)=>isAdmin(req.user)?next():res.status(403).json({error:'Du saknar administratörsbehörighet.'}));
 router.use('/gallery',require('./gallery-admin'));
-router.use('/confessions',require('./confessions-admin'));
 
 const notFound = (res) => res.status(404).json({ error: 'Hittades inte.' });
 

@@ -20,7 +20,6 @@ const { h, str, isEmail } = require('../utils');
 const { normalizeMemberInput, submitMemberToEbas } = require('../services/ebas');
 
 router.use('/gallery',require('./gallery-public'));
-router.use('/confessions',require('./confessions-public'));
 const published = () => ({ status: 'published', publishedAt: { $lte: new Date() } });
 
 router.get(
