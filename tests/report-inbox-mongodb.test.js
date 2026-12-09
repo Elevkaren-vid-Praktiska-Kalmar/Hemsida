@@ -20,17 +20,19 @@ test('real MongoDB: guest reports coexist with legacy records, private contact v
   const reason='Olämplig testkommentar';
   const base={type:'news',commentId:String(news._id),reason};
   assert.equal((await send(base)).statusCode,400);
-  const a=await send({...base,contactKind:'name',contactValue:'CI Guest'});
+  assert.equal((await send({...base,contactKind:'email',contactValue:'test@example.invalid'})).statusCode,400);
+  assert.equal((await send({...base,reporterName:'CI Guest',contactKind:'name',contactValue:'CI Guest'})).statusCode,400);
+  const a=await send({...base,reporterName:'CI Guest',contactKind:'email',contactValue:'guest@example.invalid'});
   assert.equal(a.statusCode,201);assert.deepEqual(a.body,{ok:true});
-  assert.equal((await send({...base,contactKind:'email',contactValue:'test@example.invalid'})).statusCode,201);
-  assert.equal((await send({type:'confession',commentId:String(reply._id),reason,contactKind:'phone',contactValue:'+46 70 123 45 67'})).statusCode,201);
+  assert.equal((await send({...base,reporterName:'CI Second',contactKind:'email',contactValue:'test@example.invalid'})).statusCode,201);
+  assert.equal((await send({type:'confession',commentId:String(reply._id),reason,reporterName:'CI Phone',contactKind:'phone',contactValue:'+46 70 123 45 67'})).statusCode,201);
   assert.equal(await Report.countDocuments(),4);
-  const guest=await Report.findOne({contactKind:'name'}).select('+reporterId +contactValue');
-  assert.equal(String(guest.reporterId),String(guest._id));assert.equal(guest.contactValue,'CI Guest');
-  assert.equal((await Report.findById(guest._id).lean()).contactValue,undefined);
+  const guest=await Report.findOne({reporterName:'CI Guest'}).select('+reporterId +contactValue +reporterName');
+  assert.equal(String(guest.reporterId),String(guest._id));assert.equal(guest.contactValue,'guest@example.invalid');assert.equal(guest.reporterName,'CI Guest');
+  assert.equal((await Report.findById(guest._id).lean()).contactValue,undefined);assert.equal((await Report.findById(guest._id).lean()).reporterName,undefined);
   const adminUser={role:'custom',permissions:{reports:true}};
   const call=async(method,path,req={})=>{const res=response();await handler(admin,method,path)({user:adminUser,query:{},params:{id:String(guest._id)},is:()=>true,...req},res,next);return res;};
-  let res=await call('get','/');assert.equal(res.body.inboxCount,4);assert.equal(res.body.trashCount,0);assert.equal(res.body.items.find(x=>x.id===String(legacy._id)).status,'new');assert.equal(res.body.items.find(x=>x.id===String(guest._id)).contactValue,'CI Guest');assert.ok(res.body.items.every(x=>x.reporterId===undefined));
+  let res=await call('get','/');assert.equal(res.body.inboxCount,4);assert.equal(res.body.trashCount,0);assert.equal(res.body.items.find(x=>x.id===String(legacy._id)).status,'new');assert.equal(res.body.items.find(x=>x.id===String(guest._id)).contactValue,'guest@example.invalid');assert.equal(res.body.items.find(x=>x.id===String(guest._id)).reporterName,'CI Guest');assert.ok(res.body.items.every(x=>x.reporterId===undefined));
   assert.equal((await call('patch','/:id',{body:{action:'hide'}})).statusCode,403);
   assert.equal((await call('patch','/:id',{body:{read:true,status:'in_progress',priority:'urgent'}})).statusCode,200);
   res=await call('get','/',{query:{status:'in_progress'}});assert.equal(res.body.total,1);assert.equal(res.body.items[0].read,true);assert.equal(res.body.items[0].priority,'urgent');
@@ -42,6 +44,6 @@ test('real MongoDB: guest reports coexist with legacy records, private contact v
   const restored=await Report.findById(guest._id);assert.equal(restored.trashedAt,null);assert.equal(restored.purgeAt,undefined);assert.equal(restored.status,'in_progress');
   assert.equal((await call('patch','/:id',{user:{role:'custom',permissions:{reports:true,comments:true}},body:{action:'hide'}})).statusCode,200);
   assert.equal((await Comment.findById(news._id)).hidden,true);assert.equal((await Report.findById(guest._id)).status,'closed');
-  assert.equal((await send({...base,contactKind:'name',contactValue:'CI Guest'})).statusCode,404);
+  assert.equal((await send({...base,reporterName:'CI Guest',contactKind:'email',contactValue:'guest@example.invalid'})).statusCode,404);
  }finally{await mongoose.connection.dropDatabase();await mongoose.disconnect();}
 });

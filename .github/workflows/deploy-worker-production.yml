@@ -188,10 +188,14 @@ jobs:
           # Read-only comment check, never post a real student's reply.
           node scripts/smoke-confession-comments.js "$base"
           # Invalid guest report: must reach validation without logging in, and never write real reports.
-          check /js/comments.js 'report-contact' "$RUNNER_TEMP/report-client.js"
+          check '/js/comments.js?v=19' 'report-name' "$RUNNER_TEMP/report-client.js"
+          grep -q '/js/comments.js?v=19' "$RUNNER_TEMP/confessions.html"
+          grep -q '/js/comments.js?v=19' "$RUNNER_TEMP/article.html"
+          grep -q 'reporterName:name.value' "$RUNNER_TEMP/report-client.js"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/guest-report-invalid.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$base/api/comment-reports")
           echo "Guest report validation HTTP $code"
           test "$code" = 400
+          node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/guest-report-invalid.json','utf8').replace(/^\\uFEFF/,''));if(!d.error?.includes('Ange ditt namn, välj e-post eller telefonnummer'))throw Error('New report validation missing');"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/reports-denied.json" -w '%{http_code}' "$base/api/admin/reports?folder=inbox")
           test "$code" = 401
           echo "Guest report validation and protected report inbox verified."
