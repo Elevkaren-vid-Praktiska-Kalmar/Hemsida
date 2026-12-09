@@ -187,6 +187,14 @@ jobs:
           node scripts/smoke-reactions-live.js "$base"
           # Read-only comment check, never post a real student's reply.
           node scripts/smoke-confession-comments.js "$base"
+          # Invalid guest report: must reach validation without logging in, and never write real reports.
+          check /js/comments.js 'report-contact' "$RUNNER_TEMP/report-client.js"
+          code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/guest-report-invalid.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$base/api/comment-reports")
+          echo "Guest report validation HTTP $code"
+          test "$code" = 400
+          code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/reports-denied.json" -w '%{http_code}' "$base/api/admin/reports?folder=inbox")
+          test "$code" = 401
+          echo "Guest report validation and protected report inbox verified."
           echo "Checking POST /api/auth/login"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/login-error.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{"email":"ci-smoke-test@example.invalid","password":"invalid-smoke-test-password"}' "$base/api/auth/login")
           echo "/api/auth/login HTTP $code"

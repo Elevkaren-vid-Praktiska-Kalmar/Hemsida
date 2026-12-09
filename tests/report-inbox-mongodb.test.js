@@ -1,0 +1,47 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const mongoose=require('mongoose');
+const Report=require('../models/CommentReport'),Post=require('../models/Post'),Comment=require('../models/Comment'),Confession=require('../models/Confession'),Reply=require('../models/ConfessionComment');
+const publicRoutes=require('../routes/comment-reports'),admin=require('../routes/comment-reports-admin');
+const handler=(r,m,p)=>r.stack.find(x=>x.route?.path===p&&x.route.methods[m]).route.stack.at(-1).handle;
+const response=()=>({statusCode:200,status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;},set(){return this;}});
+const next=e=>{throw e;};
+test('real MongoDB: guest reports coexist with legacy records, private contact values, inbox status and trash lifecycle',{skip:process.env.RUN_REACTION_MONGO_TEST!=='1',timeout:45000},async()=>{
+ await mongoose.connect('mongodb://127.0.0.1:27017',{dbName:'report_inbox_ci_'+process.pid,serverSelectionTimeoutMS:10000});
+ try{
+  const actor=new mongoose.Types.ObjectId();
+  const post=await Post.create({title:'CI article',slug:'ci-report',status:'published',publishedAt:new Date(0)});
+  const news=await Comment.create({postId:post._id,userId:actor,body:'CI news comment'});
+  const conf=await Confession.create({body:'CI confession',status:'published',publishedAt:new Date(0),month:'1970-01'});
+  const reply=await Reply.create({confessionId:conf._id,userId:actor,body:'CI confession reply'});
+  await Report.init();
+  const legacy=await Report.create({type:'news',commentId:news._id,reporterId:actor,status:'open',reason:'Legacy report',expiresAt:new Date(Date.now()+86400000)});
+  const send=async (data)=>{const res=response();await handler(publicRoutes,'post','/')({is:()=>true,body:data},res,next);return res;};
+  const reason='Olämplig testkommentar';
+  const base={type:'news',commentId:String(news._id),reason};
+  assert.equal((await send(base)).statusCode,400);
+  const a=await send({...base,contactKind:'name',contactValue:'CI Guest'});
+  assert.equal(a.statusCode,201);assert.deepEqual(a.body,{ok:true});
+  assert.equal((await send({...base,contactKind:'email',contactValue:'test@example.invalid'})).statusCode,201);
+  assert.equal((await send({type:'confession',commentId:String(reply._id),reason,contactKind:'phone',contactValue:'+46 70 123 45 67'})).statusCode,201);
+  assert.equal(await Report.countDocuments(),4);
+  const guest=await Report.findOne({contactKind:'name'}).select('+reporterId +contactValue');
+  assert.equal(String(guest.reporterId),String(guest._id));assert.equal(guest.contactValue,'CI Guest');
+  assert.equal((await Report.findById(guest._id).lean()).contactValue,undefined);
+  const adminUser={role:'custom',permissions:{reports:true}};
+  const call=async(method,path,req={})=>{const res=response();await handler(admin,method,path)({user:adminUser,query:{},params:{id:String(guest._id)},is:()=>true,...req},res,next);return res;};
+  let res=await call('get','/');assert.equal(res.body.inboxCount,4);assert.equal(res.body.trashCount,0);assert.equal(res.body.items.find(x=>x.id===String(legacy._id)).status,'new');assert.equal(res.body.items.find(x=>x.id===String(guest._id)).contactValue,'CI Guest');assert.ok(res.body.items.every(x=>x.reporterId===undefined));
+  assert.equal((await call('patch','/:id',{body:{action:'hide'}})).statusCode,403);
+  assert.equal((await call('patch','/:id',{body:{read:true,status:'in_progress',priority:'urgent'}})).statusCode,200);
+  res=await call('get','/',{query:{status:'in_progress'}});assert.equal(res.body.total,1);assert.equal(res.body.items[0].read,true);assert.equal(res.body.items[0].priority,'urgent');
+  res=await call('delete','/:id');assert.equal(res.statusCode,200);
+  const trashed=await Report.findById(guest._id);assert.equal(trashed.expiresAt.getTime(),trashed.purgeAt.getTime());
+  res=await call('get','/',{query:{folder:'trash'}});assert.equal(res.body.total,1);assert.equal(res.body.inboxCount,3);
+  assert.equal((await call('patch','/:id',{body:{status:'closed'}})).statusCode,404);
+  assert.equal((await call('post','/:id/restore')).statusCode,200);
+  const restored=await Report.findById(guest._id);assert.equal(restored.trashedAt,null);assert.equal(restored.purgeAt,undefined);assert.equal(restored.status,'in_progress');
+  assert.equal((await call('patch','/:id',{user:{role:'custom',permissions:{reports:true,comments:true}},body:{action:'hide'}})).statusCode,200);
+  assert.equal((await Comment.findById(news._id)).hidden,true);assert.equal((await Report.findById(guest._id)).status,'closed');
+  assert.equal((await send({...base,contactKind:'name',contactValue:'CI Guest'})).statusCode,404);
+ }finally{await mongoose.connection.dropDatabase();await mongoose.disconnect();}
+});

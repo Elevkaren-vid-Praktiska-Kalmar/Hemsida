@@ -768,10 +768,10 @@
       const url='/api/admin/reports/'+r.id;
       const perform=(id,action,success,question)=>{const btn=$('#'+id,md.el);if(!btn)return;btn.onclick=async()=>{if(question&&!confirm(question))return;btn.disabled=true;try{await action();md.close();toast(success);await routes.reports(arg);}catch(error){toast(error.message,true);btn.disabled=false;}};};
       if(trash){perform('restore-report',()=>api(url+'/restore','POST',{}),'Rapporten återställdes.');return;}
-      if(!r.read){try{await api(url,'PATCH',{read:true});r.read=true;item.classList.remove('is-unread');}catch(error){toast(error.message,true);}}
       perform('save-report',()=>api(url,'PATCH',{status:$('#report-status',md.el).value,priority:$('#report-priority',md.el).value}),'Rapporten uppdaterades.');
       perform('hide-report',()=>api(url,'PATCH',{action:'hide'}),'Kommentaren doldes och rapporten avslutades.','Dölj kommentaren och avsluta rapporten?');
       perform('trash-report',()=>api(url,'DELETE'),'Rapporten flyttades till papperskorgen.','Flytta rapporten till papperskorgen? Den gallras automatiskt efter två månader.');
+      if(!r.read){try{await api(url,'PATCH',{read:true});r.read=true;item.classList.remove('is-unread');}catch(error){toast(error.message,true);}}
     };
   };
   routes.avatars=async arg=>{
