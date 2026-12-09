@@ -226,7 +226,7 @@
     const isPrivacyPage = privacyPaths.has(currentPath);
     // Låt besökaren läsa integritetsinformationen innan ett val om frivilliga kakor krävs.
     // Cookieinställningar i sidfoten kan fortfarande öppna dialogen manuellt.
-    if (document.body.dataset.page!=='confessions' && !isPrivacyPage && !['all', 'essential', 'rejected'].includes(current)) render();
+    if (!isPrivacyPage && document.body.dataset.page!=='confessions' && !['all', 'essential', 'rejected'].includes(current)) render();
     const settings = document.getElementById('cookie-settings');
     settings?.addEventListener('click', render);
     document.addEventListener('click', (event) => {
