@@ -70,7 +70,10 @@ module.exports = function create({ withSite = false, compress = true, env = proc
   // Explicit mounts for the moderation API. Keep the public and protected
   // namespaces separate and ahead of the generic routers and API fallback.
   app.use('/api/reactions', require('./routes/reactions'));
+  app.use('/api/confessions', require('./routes/confession-comments'));
   app.use('/api/confessions', require('./routes/confessions-public'));
+  app.use('/api/comment-reports', require('./routes/comment-reports'));
+  app.use('/api/admin/reports', requireAuth, require('./routes/comment-reports-admin'));
   app.use('/api/admin/confessions', requireAuth, require('./routes/confessions-admin'));
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/admin', require('./routes/admin'));

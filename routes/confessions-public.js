@@ -22,5 +22,4 @@ router.post('/',limiter,h(async(req,res)=>{
  await Confession.create({body,status:'pending'});
  res.status(201).json({ok:true});
 }));
-router.use(require('./confession-comments'));
 module.exports=router;

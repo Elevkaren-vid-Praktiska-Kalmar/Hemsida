@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto');
 const EMOJIS=Object.freeze(['❤️','👍','👎','🎉','😂','😭','🤬','😱','🔥','👏']);
-const TYPES=Object.freeze(['post','comment','confession']);
+const TYPES=Object.freeze(['post','comment','confession','confession-comment']);
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{24}$/.test(id);
 const validToken=t=>typeof t==='string'&&/^[a-f0-9]{32}$/.test(t);
 const validTarget=(type,id)=>TYPES.includes(type)&&validId(id);
