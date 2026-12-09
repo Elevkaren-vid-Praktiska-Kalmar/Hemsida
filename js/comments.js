@@ -5,7 +5,7 @@
   const avatar=a=>{const box=el('span','','comment-avatar');if(/^\/api\/avatars\/[a-f0-9]{32}$/.test(a?.avatarUrl||'')){const img=document.createElement('img');img.src=a.avatarUrl;img.alt='';box.append(img);}else box.textContent=(a?.name||'?').slice(0,1);return box;};
   function popup(title,body,trigger){
     const dialog=el('dialog','','comment-dialog'),head=el('div','','comment-dialog-head'),close=el('button','×','comment-dialog-close');
-    close.type='button';close.setAttribute('aria-label','Stäng');const heading=el('h2',title);heading.id='comment-dialog-title';dialog.setAttribute('aria-labelledby',heading.id);head.append(heading,close);dialog.append(head,body);document.body.append(dialog);close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();trigger?.focus();},{once:true});dialog.showModal();return dialog;
+    close.type='button';close.setAttribute('aria-label','Stäng');const heading=el('h2',title);heading.id='comment-dialog-title';dialog.setAttribute('aria-labelledby',heading.id);head.append(heading,close);dialog.append(head,body);document.body.append(dialog);close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();if(!document.querySelector('dialog[open]'))trigger?.focus();},{once:true});dialog.showModal();return dialog;
   }
   function login(trigger){const body=el('div','','comment-login');body.append(el('strong','Vill du kommentera?'),el('p','Du måste vara inloggad för att skriva en kommentar.'));const a=el('a','Logga in','btn btn-wine');a.href='/login';body.append(a);popup('Logga in',body,trigger);}
   function report(type,id,trigger){
@@ -13,22 +13,62 @@
     field.id='comment-report-reason';label.htmlFor=field.id;field.required=true;field.minLength=5;field.maxLength=500;field.rows=4;field.placeholder='Beskriv kort vad som är olämpligt…';button.type='submit';status.setAttribute('role','status');form.append(label,field,el('small','Rapporten är privat och kan läsas av behöriga moderatorer. Undvik känsliga personuppgifter.'),button,status);const d=popup('Rapportera kommentar',form,trigger);
     form.onsubmit=async e=>{e.preventDefault();button.disabled=true;try{await accountApi.request('/api/comment-reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,commentId:id,reason:field.value})});form.replaceChildren(el('p','Tack! Din rapport har skickats för granskning.'));}catch(error){if(error.status===401){d.close();login(trigger);}else status.textContent=error.message;}finally{button.disabled=false;}};
   }
-  function menu(c,type,remove,account){
-    const root=el('details','','comment-options'),trigger=el('summary','⋯','comment-options-trigger'),items=el('div','','comment-options-menu'),button=el('button',c.own?'Radera kommentar':'Rapportera kommentar',c.own?'comment-option danger':'comment-option');trigger.setAttribute('aria-label','Kommentaralternativ');button.type='button';items.append(button);root.append(trigger,items);
-    button.onclick=()=>{root.open=false;if(c.own)remove();else if(!account)login(trigger);else report(type,c.id,trigger);};return root;
+  // A deliberate long press opens options, while scrolling and ordinary taps
+  // (especially heart/emoji clicks) never trigger the menu.
+  function bindLongPress(row,open){
+    let timer=null,active=null,fired=false;
+    const interactive=e=>!!e.target.closest?.('button,a,input,textarea,select,summary,[contenteditable="true"],.reaction-widget');
+    const cancel=()=>{if(timer!==null)clearTimeout(timer);timer=null;active=null;};
+    row.tabIndex=0;row.setAttribute('aria-label','Kommentar. Håll ned, högerklicka eller tryck Enter för alternativ.');
+    row.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0||interactive(e)){cancel();return;}
+      cancel();fired=false;active={id:e.pointerId,x:e.clientX,y:e.clientY};
+      timer=setTimeout(()=>{timer=null;if(!active||!row.isConnected)return;active=null;fired=true;open();},550);
+    });
+    row.addEventListener('pointermove',e=>{if(active&&active.id===e.pointerId&&Math.hypot(e.clientX-active.x,e.clientY-active.y)>10)cancel();});
+    for(const name of ['pointerup','pointercancel','pointerleave','lostpointercapture'])row.addEventListener(name,cancel);
+    row.addEventListener('contextmenu',e=>{if(interactive(e))return;e.preventDefault();cancel();if(!fired)open();fired=false;});
+    row.addEventListener('click',e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false;}},true);
+    row.addEventListener('keydown',e=>{if(e.target!==row||!['Enter',' ','ContextMenu'].includes(e.key)&&!(e.shiftKey&&e.key==='F10'))return;e.preventDefault();cancel();open();});
   }
-  window.commentActions={login,menu};
+  function options(row,c,type,remove,account){
+    let dialog=null;
+    bindLongPress(row,()=>{
+      if(dialog?.open)return;
+      const body=el('div','','comment-action-sheet'),preview=el('p',c.body,'comment-action-preview'),button=el('button',c.own?'Radera kommentar':'Rapportera kommentar','comment-sheet-action danger'),cancel=el('button','Avbryt','comment-sheet-action');
+      button.type=cancel.type='button';body.append(preview,button,cancel);dialog=popup('Kommentaralternativ',body,row);dialog.classList.add('comment-options-dialog');cancel.onclick=()=>dialog.close();
+      button.onclick=()=>{dialog.close();if(c.own)remove();else if(!account)login(row);else report(type,c.id,row);};
+    });
+  }
+  function relativeTime(value){
+    const date=new Date(value),minutes=Math.max(0,Math.floor((Date.now()-date.getTime())/60000));
+    if(!Number.isFinite(minutes))return '';
+    if(minutes<1)return 'Nu';if(minutes<60)return minutes+' min';if(minutes<1440)return Math.floor(minutes/60)+' t';if(minutes<10080)return Math.floor(minutes/1440)+' d';
+    return date.toLocaleDateString('sv-SE',{day:'numeric',month:'short',...(date.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});
+  }
+  function renderComment(c,type,remove,account){
+    const row=el('article','',(type==='news'?'comment-card':'reply-card')+' social-comment'),content=el('div','','social-comment-content'),meta=el('div','','social-comment-meta'),date=el('time',relativeTime(c.createdAt),'social-comment-time');
+    if(Number.isFinite(new Date(c.createdAt).getTime())){date.dateTime=new Date(c.createdAt).toISOString();date.title=new Date(c.createdAt).toLocaleString('sv-SE');}
+    meta.append(el('strong',c.author?.name||'Användare'),date);
+    if(c.author?.schoolClass)meta.append(el('span',c.author.schoolClass,'social-comment-class'));
+    content.append(meta,el('p',c.body,'social-comment-text'));
+    row.append(avatar(c.author),content);
+    if(c.hidden)content.append(el('small','Dold av moderator · Endast du och moderatorer kan se den.','comment-hidden'));
+    else{
+      const heart=el('div','','comment-heart-widget');heart.dataset.reactionType=type==='news'?'comment':'confession-comment';heart.dataset.reactionId=c.id;heart.dataset.reactionHeart='true';row.append(heart);
+      // News comments retain the existing emoji picker in addition to the heart.
+      if(type==='news'){const reactions=el('div','','comment-reactions');reactions.dataset.reactionType='comment';reactions.dataset.reactionId=c.id;content.append(reactions);}
+    }
+    if(c.own||!c.hidden)options(row,c,type,remove,account);
+    return row;
+  }
+  window.commentActions={login,renderComment,bindLongPress};
   window.initArticleComments=function(slug,account){
     const section=$('comments-section'),list=$('comments-list'),compose=$('comments-compose'),more=$('comments-more'),status=$('comments-status');
     if(!section)return;section.hidden=false;
     const url='/api/posts/'+encodeURIComponent(slug)+'/comments';let page=0,busy=false;
     const say=message=>{status.textContent=message;};
-    function render(c){const row=el('article','','comment-card'),head=el('div','','comment-head'),who=el('div','','comment-who');
-      who.append(el('strong',c.author.name),el('small',[c.author.schoolClass,new Date(c.createdAt).toLocaleString('sv-SE',{dateStyle:'medium',timeStyle:'short'})].filter(Boolean).join(' · ')));
-      head.append(avatar(c.author),who);
-      if(c.own||!c.hidden)head.append(menu(c,'news',async()=>{if(!confirm('Radera din kommentar permanent?'))return;try{await accountApi.request('/api/comments/'+encodeURIComponent(c.id),{method:'DELETE'});await load(true);say('Din kommentar har raderats.');}catch(error){say(error.message);}},!!account?.id));
-      row.append(head,el('p',c.body,'comment-body'));if(c.hidden)row.append(el('small','Dold av moderator · Bara du och behöriga moderatorer kan se den.','comment-hidden'));else {const reactions=el('div','','comment-reactions');reactions.dataset.reactionType='comment';reactions.dataset.reactionId=c.id;const heart=el('div','','comment-heart-widget');heart.dataset.reactionType='comment';heart.dataset.reactionId=c.id;heart.dataset.reactionHeart='true';row.append(heart,reactions);}return row;
-    }
+    function render(c){return renderComment(c,'news',async()=>{if(!confirm('Radera din kommentar permanent?'))return;try{await accountApi.request('/api/comments/'+encodeURIComponent(c.id),{method:'DELETE'});await load(true);say('Din kommentar har raderats.');}catch(error){say(error.message);}},!!account?.id);}
     async function load(reset){if(busy)return;busy=true;more.disabled=true;const next=reset?1:page+1;try{const data=await accountApi.request(url+'?page='+next);page=next;if(reset)list.replaceChildren();for(const c of data.comments)list.append(render(c));if(!list.children.length)list.append(el('p','Inga kommentarer ännu. Bli först att kommentera!','comment-empty'));more.hidden=!data.hasMore;}catch(error){say(error.message);}finally{busy=false;more.disabled=false;}}
     if(!account?.id){const card=el('div','','comment-login');card.append(el('strong','Vill du kommentera?'),el('p','Du måste vara inloggad för att skriva en kommentar.'));const link=el('button','Logga in','btn btn-wine');link.type='button';link.onclick=()=>login(link);card.append(link);compose.append(card);}
     else{const form=el('form','','comment-compose'),head=el('div','','comment-head');head.append(avatar(account),el('strong',account.name));const label=el('label','Din kommentar');label.htmlFor='comment-text';const input=document.createElement('textarea');input.id='comment-text';input.maxLength=1000;input.required=true;input.rows=4;input.placeholder='Skriv något...';

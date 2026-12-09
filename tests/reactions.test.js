@@ -53,7 +53,7 @@ test('a comment on an unpublished article cannot be voted on',async()=>{
 test('all public surfaces load shared reaction controls and every admin section uses an SVG',()=>{
  for(const p of ['js/reactions.js','js/app.js','js/comments.js','js/confessions.js','routes/reactions.js','utils/reactions.js'])assert.doesNotThrow(()=>new vm.Script(read(p),{filename:p}));
  for(const p of ['index.html','nyheter.html','nyhet.html','confessions.html'])assert.match(read(p),/src="\/js\/reactions\.js/);
- assert.match(read('js/app.js'),/data-reaction-type="post"/);assert.match(read('js/comments.js'),/reactionType='comment'/);assert.match(read('js/confessions.js'),/reactionType='confession'/);
+ assert.match(read('js/app.js'),/data-reaction-type="post"/);assert.match(read('js/comments.js'),/reactionType='comment'/);assert.match(read('js/comments.js'),/reactionType=type==='news'\?'comment':'confession-comment'/);assert.match(read('js/confessions.js'),/reactionType='confession'/);
  const nav=read('admin/index.html');const links=[...nav.matchAll(/data-nav="[^"]+" data-permission="[^"]+">([^]*?)<span>/g)];assert.equal(links.length,14);for(const l of links)assert.match(l[1],/^<svg class="admin-nav-icon"/);
  assert.match(read('js/reactions.js'),/credentials:'omit'/);assert.match(read('worker.mjs'),/acceptWebSocket\(server,\['reactions'\]\)/);assert.match(read('worker.mjs'),/getWebSockets\('reactions'\)/);assert.match(read('css/style.css'),/prefers-reduced-motion:reduce/);
 });
