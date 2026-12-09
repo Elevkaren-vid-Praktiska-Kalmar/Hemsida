@@ -90,7 +90,7 @@ test('changed scripts parse and key UI actions exist',()=>{
   for(const f of ['admin/admin.js','js/profile.js','js/comments.js','js/app.js','routes/admin.js','routes/auth.js','routes/public.js','utils/profile-image.js','utils/message-trash.js','models/Comment.js'])assert.doesNotThrow(()=>new vm.Script(read(f),{filename:f}));
   assert.match(read('admin/admin.js'),/id="restore-message"/);assert.match(read('admin/admin.js'),/id="trash-message"/);
   assert.match(read('profil.html'),/id="avatar-file"/);assert.doesNotMatch(read('profil.html'),/name="avatarColor"/);
-  assert.match(read('js/comments.js'),/Du måste vara inloggad/);assert.match(read('js/comments.js'),/if\(c.own\)/);
+  assert.match(read('js/comments.js'),/Du måste vara inloggad/);assert.match(read('js/comments.js'),/if\(c.own\)remove\(\)/);
   assert.match(read('nyhet.html'),/id="comments-section"/);assert.match(read('profil.html'),/id="own-comments"/);
 });
 test('inbox and trash views render different folders without missing DOM controls',async()=>{
