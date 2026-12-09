@@ -36,6 +36,7 @@ async function issue(userId,actor,source,input){
   if(String(actor._id)===String(u._id))throw error(403,'Du kan inte moderera ditt eget konto.');
   const existing=cases.filter(c=>c.reportId===reportId);
   if(existing.length)return {unchanged:true,issued:existing};
+  if(parsed.warning&&cases.some(c=>c.type==='warning'&&c.commentId===String(source.commentId)&&c.commentType===source.type&&active(c,now)))throw error(409,'Kommentaren har redan en aktiv kontovarning.');
   if(cases.length>=490)throw error(409,'Kontots beslutshistorik är full. Kontakta huvudadministratören.');
   const issued=[],base={createdAt:now,reason:parsed.reason,issuedBy:String(actor._id),reportId,commentType:source.type,commentId:String(source.commentId),commentBody:source.commentBody,reportReason:source.reportReason};
   const add=(type,extra={})=>{const c={...base,id:id(),type,...extra};cases.push(c);issued.push(c);return c;};

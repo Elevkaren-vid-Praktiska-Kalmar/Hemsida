@@ -175,4 +175,4 @@ test('new database does not seed placeholder board members; board is managed in 
   assert.doesNotMatch(source, /Member\.insertMany/);
 });
 
-test('new API instance owns only the MongoDB connection and transient reaction sockets',()=>{const source=fs.readFileSync(path.join(root,'worker.mjs'),'utf8');assert.match(source,/idFromName\("elevkaren-api-v7"\)/);assert.doesNotMatch(source,/\.storage\./);const app=fs.readFileSync(path.join(root,'app.js'),'utf8');assert.match(app,/X-API-Revision','reactions-v1'/);assert.match(app,/app\.use\('\/api\/reactions'/);});
+test('new API instance owns only the MongoDB connection and transient reaction sockets',()=>{const source=fs.readFileSync(path.join(root,'worker.mjs'),'utf8');assert.match(source,/idFromName\("elevkaren-api-v8"\)/);assert.doesNotMatch(source,/\.storage\./);const app=fs.readFileSync(path.join(root,'app.js'),'utf8');assert.match(app,/X-API-Revision','reactions-v1'/);assert.match(app,/app\.use\('\/api\/reactions'/);});
