@@ -132,6 +132,12 @@ jobs:
           check /js/comments.js 'initArticleComments' "$RUNNER_TEMP/comments.js"
           check /nyhet.html 'id="comments-section"' "$RUNNER_TEMP/article.html"
           check /api/health '"ok":true' "$RUNNER_TEMP/health.json"
+          check /confessions 'id="confession-form"' "$RUNNER_TEMP/confessions.html"
+          check /js/confessions.js 'credentials:' "$RUNNER_TEMP/confessions.js"
+          check /api/confessions '"currentMonth"' "$RUNNER_TEMP/confessions.json"
+          node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/confessions.json','utf8').replace(/^\\uFEFF/,''));if(!Array.isArray(d.items)||!Array.isArray(d.months)||!/^\\d{4}-\\d{2}$/.test(d.currentMonth))process.exit(1);"
+          code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/confessions-admin-denied.json" -w '%{http_code}' "$base/api/admin/confessions")
+          test "$code" = 401
           echo "Checking POST /api/auth/login"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/login-error.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{"email":"ci-smoke-test@example.invalid","password":"invalid-smoke-test-password"}' "$base/api/auth/login")
           echo "/api/auth/login HTTP $code"

@@ -85,6 +85,7 @@
     document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
   }
   function makeAnalyticsId() {
+    if(document.body.dataset.page==='confessions')return;
     if (cookie('site_analytics_id')) return;
     const id = crypto.randomUUID();
     setCookie('site_analytics_id', id, 30 * 24 * 60 * 60);
@@ -161,7 +162,7 @@
       try {
         const url = new URL(anchor.href, location.origin);
         if (!['http:', 'https:'].includes(url.protocol)) return;
-        if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/login')) return;
+        if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/login') || (url.origin===location.origin && /^\/confessions(?:\/|\.html$|$)/i.test(url.pathname))) return;
         if (url.origin === location.origin && url.pathname === location.pathname && url.hash) return;
         const target = url.origin === location.origin ? url.pathname : url.hostname + url.pathname;
         sendAnalytics({ type: 'click', path: analyticsCurrentPath, target: target.slice(0, 220) });
@@ -225,7 +226,7 @@
     const isPrivacyPage = privacyPaths.has(currentPath);
     // Låt besökaren läsa integritetsinformationen innan ett val om frivilliga kakor krävs.
     // Cookieinställningar i sidfoten kan fortfarande öppna dialogen manuellt.
-    if (!isPrivacyPage && !['all', 'essential', 'rejected'].includes(current)) render();
+    if (document.body.dataset.page!=='confessions' && !isPrivacyPage && !['all', 'essential', 'rejected'].includes(current)) render();
     const settings = document.getElementById('cookie-settings');
     settings?.addEventListener('click', render);
     document.addEventListener('click', (event) => {

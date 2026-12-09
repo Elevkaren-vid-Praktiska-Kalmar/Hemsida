@@ -18,7 +18,7 @@ router.patch('/:id',h(async(req,res)=>{
  const body=textInput(req.body?.body);
  if(!body||!['edit','approve'].includes(req.body?.action))return res.status(400).json({error:'Ogiltig text eller åtgärd.'});
  const approve=req.body.action==='approve';
- if(approve&&req.body.reviewed!==true)return res.status(400).json({error:'Bekräfta att texten granskats.'});
+ if(req.body.reviewed!==true)return res.status(400).json({error:'Bekräfta att texten granskats.'});
  const now=new Date();
  const row=await Confession.findOneAndUpdate({_id:req.params.id,status:approve?'pending':'published'},{$set:approve?{body,status:'published',publishedAt:now,month:monthKey(now)}:{body}},{new:true,runValidators:true});
  if(!row)return missing(res);res.json(serialize(row,true));
