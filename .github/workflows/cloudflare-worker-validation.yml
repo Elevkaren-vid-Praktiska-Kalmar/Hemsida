@@ -41,6 +41,9 @@ jobs:
           node --check worker.mjs
           node -e "for (const file of ['wrangler.jsonc', 'wrangler.production.jsonc']) JSON.parse(require('node:fs').readFileSync(file, 'utf8'))"
 
+      - name: Observe live API readiness (read-only diagnostics)
+        run: node scripts/smoke-public-health.js https://praktiskaelevkaren.se --diagnostic
+
       - name: Run application tests
         run: npm test
 
