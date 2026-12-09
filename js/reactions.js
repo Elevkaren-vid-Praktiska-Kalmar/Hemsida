@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const choices=[['❤️','Älskar'],['👍','Gillar'],['👎','Ogillar'],['🎉','Firar'],['😂','Skrattar'],['😭','Ledsen'],['🤬','Arg'],['😱','Chockad'],['🔥','Grymt'],['👏','Applåd']];
-const prefix='site_reaction_v1:',states=new Map(),memory=new Map(),selector='[data-reaction-type][data-reaction-id]',valid=/^(post|comment|confession):[a-f0-9]{24}$/;
+const prefix='site_reaction_v1:',states=new Map(),memory=new Map(),selector='[data-reaction-type][data-reaction-id]',valid=/^(post|comment|confession|confession-comment):[a-f0-9]{24}$/;
 let scheduled=null,polling=false,again=false,socket=null,reconnect=null,retry=1000,lastPoll=0,openPicker=null,nextPickerId=0;
 function tokenFor(key,create=false){
  let token;try{token=localStorage.getItem(prefix+key);}catch{}if(!/^[a-f0-9]{32}$/.test(token||''))token=memory.get(key);
@@ -23,9 +23,11 @@ function togglePicker(w,show,focus=false){
 }
 function paint(state){
  for(const w of state.widgets){
+  if(w.heart){const active=state.data?.mine==='❤️',n=state.data?.counts?.['❤️']||0;w.trigger.disabled=!state.data||state.busy;w.trigger.setAttribute('aria-pressed',String(active));w.trigger.setAttribute('aria-label',(active?'Ta bort gilla':'Gilla kommentar')+' · '+n);w.count.textContent=n?String(n):'';w.status.textContent=state.error||'';continue;}
   for(const [emoji,label] of choices){const control=w.buttons.get(emoji),n=state.data?.counts?.[emoji]||0,active=state.data?.mine===emoji;control.button.disabled=!state.data||state.busy;control.button.setAttribute('aria-pressed',String(active));control.button.setAttribute('aria-label',label+' · '+n+' reaktioner'+(active?' · Ditt val, klicka för att ta bort':''));if(control.count.textContent!==String(n)){control.count.textContent=String(n);control.count.classList.remove('reaction-count-change');void control.count.offsetWidth;control.count.classList.add('reaction-count-change');}}
   const top=topReactions(state.data?.counts),signature=JSON.stringify([top.map(x=>[x.emoji,x.count]),state.data?.mine]);
-  if(w.signature!==signature){w.signature=signature;w.summary.replaceChildren();for(const item of top){const chip=el('span','reaction-top-chip'+(state.data?.mine===item.emoji?' is-mine':''));chip.title=item.label+' · '+item.count;chip.setAttribute('aria-label',chip.title);chip.append(el('span','reaction-emoji',item.emoji),el('span','reaction-count',String(item.count)));w.summary.append(chip);}}
+  if(w.signature!==signature){w.signature=signature;w.summary.replaceChildren();for(const item of top){const chip=el('button','reaction-top-chip'+(state.data?.mine===item.emoji?' is-mine':''));chip.type='button';chip.title=item.label+' · '+item.count;chip.setAttribute('aria-label',chip.title);chip.setAttribute('aria-pressed',String(state.data?.mine===item.emoji));chip.onclick=()=>vote(state,item.emoji,w);chip.append(el('span','reaction-emoji',item.emoji),el('span','reaction-count',String(item.count)));w.summary.append(chip);}}
+  w.summary.querySelectorAll('button').forEach(button=>button.disabled=state.busy||!state.data);
   w.summary.hidden=top.length===0;
   w.total.textContent=state.data?(state.data.total===1?'1 reaktion':state.data.total+' reaktioner'):'Reaktioner';
   w.trigger.setAttribute('aria-label',state.data?.mine?'Ändra din reaktion '+state.data.mine:'Lägg till reaktion');
@@ -42,10 +44,10 @@ async function vote(state,emoji,w){
  const previous=state.data,desired=previous.mine===emoji?null:emoji;
  const counts={...previous.counts};if(previous.mine)counts[previous.mine]=Math.max(0,(counts[previous.mine]||0)-1);if(desired)counts[desired]=(counts[desired]||0)+1;
  state.data={...previous,counts,mine:desired,total:Object.values(counts).reduce((a,b)=>a+b,0)};
- state.busy=true;state.error='';state.version++;togglePicker(w,false,true);paint(state);if(desired)burst(w.trigger,emoji);
+ state.busy=true;state.error='';state.version++;if(w.picker)togglePicker(w,false,true);paint(state);if(desired)burst(w.trigger,emoji);
  try{const [type,id]=state.key.split(':');const saved=await request('/vote/'+type+'/'+id,'PUT',{token:tokenFor(state.key,true),emoji:desired});
  if(saved.key!==state.key||saved.mine!==desired||!saved.counts||!Number.isInteger(saved.total))throw Error('Servern kunde inte bekräfta att reaktionen sparades.');
- state.data=saved;}
+ state.data=saved;document.dispatchEvent(new CustomEvent('reaction-saved',{detail:{key:state.key}}));}
  catch(error){state.data=previous;state.error=error.message;}finally{state.version++;state.busy=false;paint(state);schedule();}
 }
 function reactionFace(){
@@ -60,6 +62,12 @@ function mount(root){
  const key=root.dataset.reactionType+':'+root.dataset.reactionId;if(!valid.test(key))return;
  root.dataset.reactionMounted='1';root.classList.add('reaction-widget');
  let state=states.get(key);if(!state){state={key,widgets:new Set(),data:null,busy:false,error:'',version:0};states.set(key,state);}
+ if(root.dataset.reactionHeart==='true'){
+  const trigger=el('button','comment-heart'),count=el('span','comment-heart-count'),status=el('span','reaction-status');
+  trigger.type='button';trigger.title='Gilla kommentar';trigger.disabled=true;trigger.setAttribute('aria-pressed','false');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d','M20.8 4.7a5.5 5.5 0 0 0-7.8 0L12 5.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.9 8.4 8.9-8.4a5.5 5.5 0 0 0-.1-7.8Z');svg.append(path);trigger.append(svg,count);status.setAttribute('role','status');
+  const w={root,heart:true,trigger,count,status};trigger.onclick=()=>vote(state,'❤️',w);root.replaceChildren(trigger,status);state.widgets.add(w);paint(state);schedule();connect();return;
+ }
  const compact=el('div','reaction-compact'),trigger=el('button','reaction-add'),summary=el('div','reaction-summary'),picker=el('div','reaction-picker'),bar=el('div','reaction-bar'),heading=el('div','reaction-heading'),total=el('span','reaction-total','Reaktioner'),note=el('span','reaction-hint','Välj en emoji'),status=el('div','reaction-status');
  trigger.type='button';trigger.title='Lägg till eller ändra reaktion';trigger.setAttribute('aria-label','Lägg till reaktion');trigger.setAttribute('aria-expanded','false');
  const pickerId='reaction-picker-'+(++nextPickerId);picker.id=pickerId;trigger.setAttribute('aria-controls',pickerId);picker.hidden=true;summary.hidden=true;summary.setAttribute('aria-label','De mest populära reaktionerna');
