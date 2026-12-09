@@ -2,6 +2,9 @@ const router=require('express').Router();
 const rateLimit=require('express-rate-limit');
 const Confession=require('../models/Confession');
 const {h}=require('../utils');
+const {getUser}=require('../middleware/auth');
+const {replyPreviews}=require('../utils/confession-comments');
+const {avatarUrl}=require('../utils/accounts');
 const {monthKey,validMonth,textInput,serialize}=require('../utils/confessions');
 router.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
 const published=()=>({status:'published',publishedAt:{$lte:new Date()}});
@@ -10,8 +13,10 @@ router.get('/',h(async(req,res)=>{
  if(!validMonth(month))return res.status(400).json({error:'Ogiltig månad.'});
  const page=Math.max(1,Math.min(1000,parseInt(req.query.page,10)||1));
  const filter={...published(),month};
- const [rows,total,months]=await Promise.all([Confession.find(filter).sort({publishedAt:-1,_id:-1}).skip((page-1)*20).limit(20).lean(),Confession.countDocuments(filter),Confession.distinct('month',published())]);
- res.json({items:rows.map(r=>serialize(r)),month,currentMonth,months:[...new Set([currentMonth,...months.filter(validMonth)])].sort().reverse(),total,page,pages:Math.max(1,Math.ceil(total/20))});
+ const withComments=req.query.withComments==='1';
+ const [rows,total,months,account]=await Promise.all([Confession.find(filter).sort({publishedAt:-1,_id:-1}).skip((page-1)*20).limit(20).lean(),Confession.countDocuments(filter),Confession.distinct('month',published()),withComments?getUser(req):null]);
+ const previews=withComments?await replyPreviews(rows.map(r=>r._id),account):null;
+ res.json({items:rows.map(r=>({...serialize(r),...(withComments?{replyPreview:previews[String(r._id)]}:{})})),month,currentMonth,months:[...new Set([currentMonth,...months.filter(validMonth)])].sort().reverse(),total,page,pages:Math.max(1,Math.ceil(total/20)),...(withComments?{viewer:account?{id:String(account._id),name:account.name,schoolClass:account.schoolClass,avatarUrl:avatarUrl(account)}:null}:{})});
 }));
 const limiter=rateLimit({windowMs:15*60000,limit:5,standardHeaders:true,legacyHeaders:false,message:{error:'För många inskickade texter. Försök igen om en stund.'}});
 router.post('/',limiter,h(async(req,res)=>{

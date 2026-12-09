@@ -2,7 +2,7 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const el=(tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text||'';if(cls)node.className=cls;return node;};
-  const avatar=a=>{const box=el('span','','comment-avatar');if(/^\/api\/avatars\/[a-f0-9]{32}$/.test(a?.avatarUrl||'')){const img=document.createElement('img');img.src=a.avatarUrl;img.alt='';box.append(img);}else box.textContent=(a?.name||'?').slice(0,1);return box;};
+  const avatar=a=>{const box=el('span','','comment-avatar');if(/^\/api\/avatars\/[a-f0-9]{32}$/.test(a?.avatarUrl||'')){const img=document.createElement('img');img.src=a.avatarUrl;img.alt='';img.loading='lazy';img.decoding='async';box.append(img);}else box.textContent=(a?.name||'?').slice(0,1);return box;};
   function popup(title,body,trigger){
     const dialog=el('dialog','','comment-dialog'),head=el('div','','comment-dialog-head'),close=el('button','×','comment-dialog-close');
     close.type='button';close.setAttribute('aria-label','Stäng');const heading=el('h2',title);heading.id='comment-dialog-title';dialog.setAttribute('aria-labelledby',heading.id);head.append(heading,close);dialog.append(head,body);document.body.append(dialog);close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();if(!document.querySelector('dialog[open]'))trigger?.focus();},{once:true});dialog.showModal();return dialog;
