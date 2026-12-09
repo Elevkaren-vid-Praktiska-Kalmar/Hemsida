@@ -131,6 +131,12 @@ jobs:
           check /js/account-api.js 'readAccountResponse' "$RUNNER_TEMP/account-api.js"
           check /js/comments.js 'initArticleComments' "$RUNNER_TEMP/comments.js"
           check /nyhet.html 'id="comments-section"' "$RUNNER_TEMP/article.html"
+          check /styrelsen.html 'data-page="board"' "$RUNNER_TEMP/board-consent.html"
+          if grep -qi 'talksilo\.com/widget\.js' "$RUNNER_TEMP/board-consent.html"; then
+            echo "::error::Styrelsesidan embeds TalkSilo without consent"
+            exit 1
+          fi
+          check /js/app.js 'talkSiloReloading' "$RUNNER_TEMP/app-consent.js"
           check /api/health '"ok":true' "$RUNNER_TEMP/health.json"
           check /js/reactions.js 'reaction-add-plus' "$RUNNER_TEMP/reactions.js"
           check /admin/ 'class="admin-nav-icon"' "$RUNNER_TEMP/admin-icons.html"

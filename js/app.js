@@ -75,8 +75,10 @@
 
   /* ---------- Medlemsstatus och cookieval ---------- */
   function cookie(name) {
-    const match = document.cookie.split('; ').find((part) => part.startsWith(name + '='));
-    return match ? decodeURIComponent(match.slice(name.length + 1)) : '';
+    try {
+      const match = document.cookie.split(';').map(part => part.trim()).find(part => part.startsWith(name + '='));
+      return match ? decodeURIComponent(match.slice(name.length + 1)) : '';
+    } catch { return ''; }
   }
   function setCookie(name, value, maxAge) {
     document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
@@ -90,18 +92,42 @@
     const id = crypto.randomUUID();
     setCookie('site_analytics_id', id, 30 * 24 * 60 * 60);
   }
+  let talkSiloStarted = false;
+  let talkSiloReloading = false;
   function loadTalkSilo() {
     if(document.body.dataset.page==='confessions')return;
-    if (document.querySelector('script[data-talksilo-consent]')) return;
+    // Fail closed at the sole script-loading boundary, even if a future caller
+    // forgets to check consent or the browser refuses to persist the choice.
+    if (cookie('site_consent') !== 'all') return;
+    if (talkSiloStarted || document.querySelector('script[data-talksilo-consent]')) return;
     const script = document.createElement('script');
     script.async = true;
     script.src = 'https://talksilo.com/widget.js';
     script.dataset.key = '76990684-baf6-4e52-8bec-e628a6e13adf';
     script.dataset.talksiloConsent = 'true';
+    talkSiloStarted = true;
     document.body.appendChild(script);
+    // Also respect revocation in another tab, or cookie deletion by the browser.
+    const recheck = () => {
+      if (cookie('site_consent') !== 'all') {
+        analyticsActive = false;
+        deleteCookie('site_analytics_id');
+        unloadTalkSilo();
+      }
+    };
+    addEventListener('pageshow', recheck);
+    addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    setInterval(() => { if (!document.hidden) recheck(); }, 2000);
   }
   function unloadTalkSilo() {
     document.querySelectorAll('script[data-talksilo-consent], iframe[src*="talksilo.com"], [id*="talksilo"], [class*="talksilo"]').forEach((element) => element.remove());
+    // Removing a script element does not stop code it has already executed.
+    // Reload once after revocation to discard its timers/listeners/connections.
+    if (talkSiloStarted && !talkSiloReloading) {
+      talkSiloReloading = true;
+      location.reload();
+    }
   }
   function sendAnalytics(payload) {
     if(document.body.dataset.page==='confessions')return;
@@ -198,12 +224,14 @@
       buttons.forEach((button) => button.addEventListener('click', () => {
         const choice = button.dataset.consent === 'all' ? 'all' : button.dataset.consent === 'reject' ? 'rejected' : 'essential';
         setCookie('site_consent', choice, 365 * 24 * 60 * 60);
-        if (choice === 'all') {
+        if (choice === 'all' && cookie('site_consent') === 'all') {
           makeAnalyticsId();
           loadTalkSilo();
           startAnalytics();
         } else {
           analyticsActive = false;
+          // If overwriting the old consent failed, try removing it as well.
+          if (choice !== 'all' && cookie('site_consent') === 'all') deleteCookie('site_consent');
           deleteCookie('site_analytics_id');
           unloadTalkSilo();
         }
@@ -221,7 +249,7 @@
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       });
     };
-    const privacyPaths = new Set(['/integritet.html', '/privacy', '/privacy.html', '/privacy-policy', '/privacy-policy.html']);
+    const privacyPaths = new Set(['/integritet', '/integritet.html', '/privacy', '/privacy.html', '/privacy-policy', '/privacy-policy.html']);
     const currentPath = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
     const isPrivacyPage = privacyPaths.has(currentPath);
     // Låt besökaren läsa integritetsinformationen innan ett val om frivilliga kakor krävs.

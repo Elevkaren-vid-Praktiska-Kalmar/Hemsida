@@ -62,8 +62,11 @@ test('privacy and terms pages exist and identify the association', () => {
 });
 
 test('third-party chat is not embedded directly in public pages', () => {
-  for (const file of ['index.html', 'nyheter.html', 'om-oss.html', 'kontakt.html', 'bli-medlem.html', 'nyhet.html']) {
-    assert.doesNotMatch(read(file), /talksilo\.com\/widget\.js/);
+  const root = path.join(__dirname, '..');
+  const pages = fs.readdirSync(root).filter(file => file.endsWith('.html')).concat('admin/index.html');
+  assert.ok(pages.includes('styrelsen.html'));
+  for (const file of pages) {
+    assert.doesNotMatch(read(file), /talksilo\.com\/widget\.js/i, file);
   }
   assert.match(read('js/app.js'), /script\.dataset\.talksiloConsent = 'true'/);
 });
