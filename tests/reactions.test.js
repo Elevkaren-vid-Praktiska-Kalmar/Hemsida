@@ -56,3 +56,5 @@ test('all public surfaces load shared reaction controls and every admin section 
  const nav=read('admin/index.html');const links=[...nav.matchAll(/data-nav="[^"]+" data-permission="[^"]+">([^]*?)<span>/g)];assert.equal(links.length,13);for(const l of links)assert.match(l[1],/^<svg class="admin-nav-icon"/);
  assert.match(read('js/reactions.js'),/credentials:'omit'/);assert.match(read('worker.mjs'),/acceptWebSocket\(server,\['reactions'\]\)/);assert.match(read('worker.mjs'),/getWebSockets\('reactions'\)/);assert.match(read('css/style.css'),/prefers-reduced-motion:reduce/);
 });
+
+test('Mongoose includes the private vote map explicitly in read and write projections',()=>{for(const Model of [Post,Comment,Confession]){for(const q of [Model.find({_id:id}).select({_id:1,postId:1,reactionVotes:1}),Model.findOneAndUpdate({_id:id},{$set:{['reactionVotes.'+voterKey('post',id,token)]:'❤️'}},{new:true}).select({_id:1,reactionVotes:1})]){q._applyPaths();assert.equal(q.projection().reactionVotes,1);q.cast(Model);}}});

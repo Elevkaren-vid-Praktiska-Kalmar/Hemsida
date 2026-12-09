@@ -27,9 +27,14 @@ function burst(button,emoji){
 }
 async function vote(state,emoji,button){
  if(state.busy||!state.data)return;
- const desired=state.data.mine===emoji?null:emoji;state.busy=true;state.error='';state.version++;paint(state);
- try{const [type,id]=state.key.split(':');state.data=await request('/vote/'+type+'/'+id,'PUT',{token:tokenFor(state.key,true),emoji:desired});if(desired)burst(button,emoji);}
- catch(error){state.error=error.message;}finally{state.version++;state.busy=false;paint(state);schedule();}
+ const previous=state.data,desired=previous.mine===emoji?null:emoji;
+ const counts={...previous.counts};if(previous.mine)counts[previous.mine]=Math.max(0,(counts[previous.mine]||0)-1);if(desired)counts[desired]=(counts[desired]||0)+1;
+ state.data={...previous,counts,mine:desired,total:Object.values(counts).reduce((a,b)=>a+b,0)};
+ state.busy=true;state.error='';state.version++;paint(state);if(desired)burst(button,emoji);
+ try{const [type,id]=state.key.split(':');const saved=await request('/vote/'+type+'/'+id,'PUT',{token:tokenFor(state.key,true),emoji:desired});
+ if(saved.key!==state.key||saved.mine!==desired||!saved.counts||!Number.isInteger(saved.total))throw Error('Servern kunde inte bekräfta att reaktionen sparades.');
+ state.data=saved;}
+ catch(error){state.data=previous;state.error=error.message;}finally{state.version++;state.busy=false;paint(state);schedule();}
 }
 function mount(root){
  if(root.dataset.reactionMounted)return;
