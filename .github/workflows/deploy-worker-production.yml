@@ -134,7 +134,18 @@ jobs:
           check /api/health '"ok":true' "$RUNNER_TEMP/health.json"
           check /confessions 'id="confession-form"' "$RUNNER_TEMP/confessions.html"
           check /js/confessions.js 'credentials:' "$RUNNER_TEMP/confessions.js"
-          check /api/confessions '"currentMonth"' "$RUNNER_TEMP/confessions.json"
+          # Allow time for the newly deployed API instance to become active.
+          for attempt in 1 2 3 4 5; do
+            code=$(curl --max-time 25 -sS -H 'Cache-Control: no-cache' -o "$RUNNER_TEMP/confessions.json" -w '%{http_code}' "$base/api/confessions?deployment_check=$attempt")
+            echo "/api/confessions HTTP $code (attempt $attempt)"
+            if [ "$code" = 200 ]; then break; fi
+            if [ "$attempt" != 5 ]; then sleep 5; fi
+          done
+          if [ "$code" != 200 ]; then
+            node -e "const fs=require('node:fs');try{const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/confessions.json','utf8').replace(/^\\uFEFF/,''));console.error('API error:',JSON.stringify(d.error||'No error field').slice(0,200))}catch{console.error('Response was not JSON')}"
+            exit 1
+          fi
+          grep -q '"currentMonth"' "$RUNNER_TEMP/confessions.json"
           node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/confessions.json','utf8').replace(/^\\uFEFF/,''));if(!Array.isArray(d.items)||!Array.isArray(d.months)||!/^\\d{4}-\\d{2}$/.test(d.currentMonth))process.exit(1);"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/confessions-admin-denied.json" -w '%{http_code}' "$base/api/admin/confessions")
           test "$code" = 401

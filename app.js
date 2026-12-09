@@ -6,7 +6,7 @@ const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const connectDB = require('./config/db');
 const seed = require('./config/seed');
-const { authPage } = require('./middleware/auth');
+const { authPage, requireAuth } = require('./middleware/auth');
 
 let ready = null;
 function ensureReady() {
@@ -65,6 +65,10 @@ module.exports = function create({ withSite = false, compress = true, env = proc
       });
     }
   });
+  // Explicit mounts for the moderation API. Keep the public and protected
+  // namespaces separate and ahead of the generic routers and API fallback.
+  app.use('/api/confessions', require('./routes/confessions-public'));
+  app.use('/api/admin/confessions', requireAuth, require('./routes/confessions-admin'));
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/admin', require('./routes/admin'));
   app.use('/api', require('./routes/public'));
