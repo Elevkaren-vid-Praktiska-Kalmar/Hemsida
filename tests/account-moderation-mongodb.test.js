@@ -27,6 +27,8 @@ test('real Express + MongoDB: report sanctions, atomic three-warning ban, privat
   const base='http://127.0.0.1:'+server.address().port;
   const call=async(p,method='GET',body,token)=>{const response=await fetch(base+p,{method,headers:{...(token?{Cookie:token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};};
   const factorToken=await cookie(factorUser);
+  const keyOpts=await call('/api/auth/keys/register/options','POST',{name:'USB test',password:'test-password-123',external:true},factorToken);assert.equal(keyOpts.status,200,JSON.stringify(keyOpts.body));assert.equal(keyOpts.body.options.rp.id,'praktiskaelevkaren.se');assert.equal(keyOpts.body.options.authenticatorSelection.userVerification,'required');assert.equal(keyOpts.body.options.authenticatorSelection.authenticatorAttachment,'cross-platform');assert.equal((await call('/api/auth/keys/register/verify','POST',{token:keyOpts.body.token,response:{}},factorToken)).status,400);assert.equal((await call('/api/auth/keys/register/verify','POST',{token:keyOpts.body.token,response:{}},factorToken)).status,400);
+
   const setup=await call('/api/auth/2fa/setup','POST',{password:'test-password-123'},factorToken);assert.equal(setup.status,200,JSON.stringify(setup.body));assert.ok(setup.body.qr.startsWith('data:image/svg+xml;base64,'));
   const step=Math.floor(Date.now()/30000),code=totp.codeAt(setup.body.secret,step);assert.equal((await call('/api/auth/2fa/enable','POST',{password:'test-password-123',code:'invalid'},factorToken)).status,400);
   const enabled=await call('/api/auth/2fa/enable','POST',{password:'test-password-123',code},factorToken);assert.equal(enabled.status,200,JSON.stringify(enabled.body));assert.equal(enabled.body.recoveryCodes.length,8);
@@ -39,6 +41,26 @@ test('real Express + MongoDB: report sanctions, atomic three-warning ban, privat
   const fuser=await User.findById(factorUser._id).select('+twoFactorSecret +twoFactorRecovery');assert.notEqual(fuser.twoFactorSecret,setup.body.secret);assert.equal(fuser.twoFactorRecovery.length,7);
   const freshFactorToken=await cookie(fuser);assert.equal((await call('/api/auth/2fa/disable','POST',{password:'test-password-123',code:enabled.body.recoveryCodes[1]},freshFactorToken)).status,200);
   assert.equal((await call('/api/auth/login','POST',{email:factorUser.email,password:'test-password-123'})).body.ok,true);
+  const keyUser=await User.create({name:'Key CI',email:'key@example.invalid',passwordHash:await bcrypt.hash('test-password-123',4),selfRegistered:true});
+  const authKey=require('./helpers/webauthn-fixture').createAuthenticator();
+  const keySession=await cookie(keyUser);
+  const registerKey=await call('/api/auth/keys/register/options','POST',{name:'My USB key',password:'test-password-123',external:true},keySession);assert.equal(registerKey.status,200,JSON.stringify(registerKey.body));
+  const registration=await call('/api/auth/keys/register/verify','POST',{token:registerKey.body.token,response:authKey.register(registerKey.body.options)},keySession);assert.equal(registration.status,200,JSON.stringify(registration.body));assert.equal(registration.body.recoveryCodes.length,8);
+  assert.equal((await call('/api/auth/me','GET',undefined,keySession)).status,401);
+  const keyLogin=await call('/api/auth/login','POST',{email:keyUser.email,password:'test-password-123'});assert.equal(keyLogin.body.keyAvailable,true);assert.equal(keyLogin.body.totpAvailable,false);assert.equal(keyLogin.body.ok,false);
+  const koptions=()=>call('/api/auth/login/key/options','POST',{challenge:keyLogin.body.challenge});
+  const kverify=(o,response)=>call('/api/auth/login/key/verify','POST',{challenge:keyLogin.body.challenge,token:o.body.token,response});
+  const wrongOrigin=await koptions();assert.equal(wrongOrigin.status,200);assert.equal((await kverify(wrongOrigin,authKey.assertion(wrongOrigin.body.options,1,{wrongOrigin:'https://example.invalid'}))).status,400);
+  const noUV=await koptions();assert.equal((await kverify(noUV,authKey.assertion(noUV.body.options,1,{uv:false}))).status,400);
+  const good=await koptions(),signed=authKey.assertion(good.body.options,1);assert.equal((await kverify(good,signed)).status,200);assert.equal((await kverify(good,signed)).status,400);
+  const keyFresh=await User.findById(keyUser._id).select('+securityKeys');assert.equal(keyFresh.securityKeys[0].counter,1);
+  const liveKeySession=await cookie(keyFresh);
+  assert.equal((await call('/api/auth/keys/remove','POST',{id:authKey.id,password:'test-password-123'},liveKeySession)).status,400);
+  assert.equal((await call('/api/auth/2fa/setup','POST',{password:'test-password-123'},liveKeySession)).status,400);
+  const grantOptions=await call('/api/auth/keys/authorize/options','POST',{password:'test-password-123'},liveKeySession);assert.equal(grantOptions.status,200);
+  const grant=await call('/api/auth/keys/authorize/verify','POST',{token:grantOptions.body.token,response:authKey.assertion(grantOptions.body.options,2)},liveKeySession);assert.equal(grant.status,200,JSON.stringify(grant.body));
+  const removed=await call('/api/auth/keys/remove','POST',{id:authKey.id,password:'test-password-123',grant:grant.body.grant},liveKeySession);assert.equal(removed.status,200,JSON.stringify(removed.body));assert.equal(removed.body.user.securityKeyCount,0);
+  assert.equal((await call('/api/auth/login','POST',{email:keyUser.email,password:'test-password-123'})).body.ok,true);
   const action=(r,body,token=staff)=>call('/api/admin/moderation/reports/'+r._id,'POST',body,token);
   const own=()=>call('/api/auth/account-status','GET',undefined,student);
   const decision=(c,action,reason='Reviewed carefully')=>call('/api/admin/moderation/users/'+target._id+'/cases/'+c.id+'/review','POST',{action,reason},staff);

@@ -7,7 +7,7 @@
 <title>Logga in – Elevkåren</title>
 <link rel="icon" type="image/png" href="/images/logo-64.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,700;1,500&display=swap">
-<script src="/js/theme.js?v=8"></script><link rel="stylesheet" href="/css/style.css?v=22">
+<script src="/js/theme.js?v=8"></script><link rel="stylesheet" href="/css/style.css?v=23">
 <style>
 .login{min-height:100svh;display:grid;grid-template-columns:1.05fr 1fr}
 .login-art{position:relative;background:var(--navy);color:var(--cream);display:flex;flex-direction:column;justify-content:space-between;padding:44px clamp(28px,5vw,70px);overflow:hidden}
@@ -50,10 +50,11 @@
         <button class="btn btn-wine btn-xl" type="submit">Logga in</button>
       </form>
       <form class="form" id="two-factor-login" hidden>
-        <p>Öppna Apple Lösenord, Google Authenticator eller din autentiseringsapp och ange den aktuella koden.</p>
+        <p id="otp-description">Välj hur du vill verifiera din inloggning.</p>
+        <button type="button" class="btn btn-light" id="login-key" hidden>🔑 Använd passkey eller säkerhetsnyckel</button>
         <div class="field"><label for="login-otp">Verifieringskod eller reservkod</label><input id="login-otp" name="code" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="24" required placeholder="000000"></div>
         <p id="otp-error" class="notice" role="alert" hidden></p>
-        <button class="btn btn-wine btn-xl" type="submit">Verifiera och logga in</button>
+        <button class="btn btn-wine btn-xl" type="submit">Verifiera kod och logga in</button>
         <button type="button" class="text-button" id="use-recovery">Använd en reservkod</button>
         <button type="button" class="text-button" id="otp-back">← Tillbaka till inloggningen</button>
       </form>
@@ -81,6 +82,6 @@
     </div>
   </section>
 </main>
-<script src="/js/account-api.js" defer></script><script src="/js/login.js?v=4" defer></script>
+<script src="/js/account-api.js" defer></script><script src="/js/security-keys.js?v=1" defer></script><script src="/js/login.js?v=5" defer></script>
 <div class="login-theme"><div data-theme-mount></div></div></body>
 </html>
