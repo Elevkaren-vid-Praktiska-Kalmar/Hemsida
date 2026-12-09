@@ -38,7 +38,8 @@ test('public feed queries published month only, omits moderation timestamps',asy
  }finally{Confession.find=old.find;Confession.countDocuments=old.count;Confession.distinct=old.distinct;}
 });
 test('approval requires review, edits retain month and rejection/removal permanently delete only matching status',async()=>{
- const oldUpdate=Confession.findOneAndUpdate,oldDelete=Confession.findOneAndDelete,calls=[];
+ const Reply=require('../models/ConfessionComment'),oldReplyDelete=Reply.deleteMany;
+ const oldUpdate=Confession.findOneAndUpdate,oldDelete=Confession.findOneAndDelete,calls=[];Reply.deleteMany=async()=>({deletedCount:0});
  try{Confession.findOneAndUpdate=async(q,u)=>{calls.push([q,u]);return {_id:'x',...u.$set};};Confession.findOneAndDelete=async q=>{calls.push(q);return {_id:'x'};};
  const req={params:{id:'x'},is:()=>true,body:{action:'approve',body:'Godkänd text',reviewed:false}};
  let res=response();await handler(admin,'patch','/:id')(req,res,next);assert.equal(res.statusCode,400);assert.equal(calls.length,0);
@@ -46,7 +47,7 @@ test('approval requires review, edits retain month and rejection/removal permane
  req.body.action='edit';await handler(admin,'patch','/:id')(req,response(),next);assert.equal(calls[1][0].status,'published');assert.deepEqual(calls[1][1].$set,{body:'Godkänd text'});
  await handler(admin,'delete','/:id')({params:{id:'x'},query:{action:'reject'}},response(),next);assert.deepEqual(calls[2],{_id:'x',status:'pending'});
  await handler(admin,'delete','/:id')({params:{id:'x'},query:{action:'remove'}},response(),next);assert.deepEqual(calls[3],{_id:'x',status:'published'});
- }finally{Confession.findOneAndUpdate=oldUpdate;Confession.findOneAndDelete=oldDelete;}
+ }finally{Confession.findOneAndUpdate=oldUpdate;Confession.findOneAndDelete=oldDelete;Reply.deleteMany=oldReplyDelete;}
 });
 test('moderation permission is independent and public accounts are denied',()=>{
  assert.ok(User.PERMISSION_KEYS.includes('confessions'));assert.equal(hasPermission({role:'custom',permissions:{confessions:true},selfRegistered:true},'confessions'),false);

@@ -10,7 +10,41 @@ dialog.addEventListener('close',()=>open.focus());
 dialog.addEventListener('click',e=>{if(e.target!==dialog||sending)return;const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();});
 const el=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value||'';if(cls)n.className=cls;return n;};
 function period(key){const [y,m]=key.split('-').map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate(),name=new Intl.DateTimeFormat('sv-SE',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,15)));return '1–'+last+' '+name+' '+y;}
-function render(c){const card=el('article','','confession-card'),top=el('div','','confession-card-top'),time=el('time',new Date(c.publishedAt).toLocaleDateString('sv-SE',{day:'numeric',month:'long',timeZone:'Europe/Stockholm'}));time.dateTime=c.publishedAt;top.append(el('span','❝','confession-quote'),el('span','Anonym confession','confession-anon'),time);const reactions=el('div','','confession-reactions');reactions.dataset.reactionType='confession';reactions.dataset.reactionId=c.id;card.append(top,el('p',c.body,'confession-body'),reactions);return card;}
+let profilePromise;
+function getProfile(){return profilePromise||(profilePromise=accountApi.request('/api/auth/me').catch(e=>{profilePromise=null;if(e.status===401)return null;throw e;}));}
+function replyAvatar(a){const node=el('span','','reply-avatar');if(/^\/api\/avatars\/[a-f0-9]{32}$/.test(a?.avatarUrl||'')){const img=el('img');img.src=a.avatarUrl;img.alt='';img.loading='lazy';node.append(img);}else node.textContent=(a?.name||'?').slice(0,1).toUpperCase();return node;}
+function replyIdentity(a,date){const head=el('div','','reply-identity'),who=el('div','','reply-who');who.append(el('strong',a?.name||'Användare'),el('small',[a?.schoolClass,date?new Date(date).toLocaleString('sv-SE',{dateStyle:'medium',timeStyle:'short'}):''].filter(Boolean).join(' · ')));head.append(replyAvatar(a),who);return head;}
+function replies(c){
+ const root=el('section','','confession-replies'),toggle=el('button','','reply-toggle'),panel=el('div','','reply-panel'),composer=el('div','','reply-composer'),rows=el('div','','reply-list'),message=el('p','','reply-message'),loadMore=el('button','Visa fler kommentarer','btn btn-outline-dark'),counter=el('span','Svara','reply-toggle-label');
+ toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','replies-'+c.id);panel.id='replies-'+c.id;panel.hidden=true;loadMore.type='button';loadMore.hidden=true;message.setAttribute('role','status');
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');path.setAttribute('d','M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4.1a8.5 8.5 0 1 1 14.5-4.4Z');svg.append(path);toggle.append(svg,counter);
+ panel.append(composer,message,rows,loadMore);root.append(toggle,panel);
+ const url='/api/confessions/'+encodeURIComponent(c.id)+'/comments';let page=0,loading=false,saving=false,loaded=false;
+ function commentRow(comment){
+  const card=el('article','','reply-card'),head=replyIdentity(comment.author,comment.createdAt);
+  if(comment.own){const del=el('button','Radera','comment-delete');del.type='button';del.onclick=async()=>{if(saving||!confirm('Radera din kommentar permanent?'))return;saving=true;del.disabled=true;try{await accountApi.request(url+'/'+encodeURIComponent(comment.id),{method:'DELETE'});await load(true);message.textContent='Din kommentar har raderats.';}catch(e){message.textContent=e.message;}finally{saving=false;del.disabled=false;}};head.append(del);}
+  card.append(head,el('p',comment.body,'reply-body'));if(comment.hidden)card.append(el('small','Dold av moderator · Endast du och moderatorer kan se den.','comment-hidden'));return card;
+ }
+ async function buildComposer(data){
+  composer.replaceChildren();
+  if(!data.signedIn){const p=el('p','Logga in för att svara. Din kommentar visas med ditt namn, din klass och din profilbild.');const a=el('a','Logga in','btn btn-wine');a.href='/login';composer.append(p,a);return;}
+  if(data.ownComment){composer.append(el('p','Du har redan svarat. Du kan ha en kommentar per confession.','reply-limit'),commentRow(data.ownComment));return;}
+  if(!data.canReply)return;
+  const account=await getProfile();if(!account){composer.append(el('p','Logga in igen för att svara.'));return;}
+  const form=el('form','','reply-form'),field=el('textarea'),label=el('label','Din kommentar'),disclosure=el('label','','comment-consent'),check=el('input'),foot=el('div','','comment-foot'),count=el('small','0 / 1000'),submit=el('button','Publicera kommentar','btn btn-wine');
+  field.id='reply-text-'+c.id;label.htmlFor=field.id;field.required=true;field.maxLength=1000;field.rows=3;field.placeholder='Skriv ett vänligt svar…';check.type='checkbox';check.required=true;submit.type='submit';disclosure.append(check,el('span','Jag förstår att mitt namn, min klass, min profilbild och kommentaren visas offentligt. Skriv inte känsliga uppgifter eller kränkningar.'));
+  foot.append(count,submit);form.append(replyIdentity(account),label,field,disclosure,foot);composer.append(form);field.oninput=()=>count.textContent=field.value.length+' / 1000';
+  form.onsubmit=async e=>{e.preventDefault();if(saving||!form.reportValidity())return;saving=true;submit.disabled=true;message.textContent='Skickar…';try{await accountApi.request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:field.value,publicConfirmed:check.checked})});await load(true);message.textContent='Din kommentar har publicerats.';}catch(error){if(error.status===409){await load(true);message.textContent=error.message;}else message.textContent=error.status===401?'Du måste logga in igen för att svara.':error.message;}finally{saving=false;submit.disabled=false;}};
+ }
+ async function load(reset){
+  if(loading)return;loading=true;loadMore.disabled=true;const next=reset?1:page+1;message.textContent='Laddar kommentarer…';
+  try{const data=await accountApi.request(url+'?page='+next);if(reset){await buildComposer(data);rows.replaceChildren();}page=next;for(const comment of data.comments)rows.append(commentRow(comment));loaded=true;counter.textContent=data.total?'Svara · '+data.total+(data.total===1?' kommentar':' kommentarer'):'Svara';loadMore.hidden=!data.hasMore;message.textContent=data.total?'':'Inga offentliga kommentarer ännu.';
+  }catch(error){message.textContent=error.message;loadMore.hidden=false;loadMore.textContent='Försök igen';}finally{loading=false;loadMore.disabled=false;}
+ }
+ toggle.onclick=()=>{const show=panel.hidden;panel.hidden=!show;toggle.setAttribute('aria-expanded',String(show));if(show&&!loaded)load(true);};
+ loadMore.onclick=()=>{loadMore.textContent='Visa fler kommentarer';load(!loaded);};return root;
+}
+function render(c){const card=el('article','','confession-card'),top=el('div','','confession-card-top'),time=el('time',new Date(c.publishedAt).toLocaleDateString('sv-SE',{day:'numeric',month:'long',timeZone:'Europe/Stockholm'}));time.dateTime=c.publishedAt;top.append(el('span','❝','confession-quote'),el('span','Anonym confession','confession-anon'),time);const reactions=el('div','','confession-reactions');reactions.dataset.reactionType='confession';reactions.dataset.reactionId=c.id;card.append(top,el('p',c.body,'confession-body'),reactions,replies(c));return card;}
 async function load(reset=false){
  if(busy)return;busy=true;select.disabled=true;more.disabled=true;status.textContent='Laddar texter…';
  const next=reset?1:page+1;try{const data=await accountApi.request('/api/confessions?page='+next+(month?'&month='+encodeURIComponent(month):''),{credentials:'omit'});

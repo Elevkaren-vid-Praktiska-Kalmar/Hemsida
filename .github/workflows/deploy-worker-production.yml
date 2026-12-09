@@ -162,7 +162,7 @@ jobs:
           check /confessions 'id="confession-dialog"' "$RUNNER_TEMP/confessions.html"
           grep -q 'id="confession-open"' "$RUNNER_TEMP/confessions.html"
           grep -q 'id="confession-form"' "$RUNNER_TEMP/confessions.html"
-          check /js/confessions.js 'credentials:' "$RUNNER_TEMP/confessions.js"
+          check /js/confessions.js 'reply-toggle' "$RUNNER_TEMP/confessions.js"
           # Allow time for the newly deployed API instance to become active.
           for attempt in 1 2 3 4 5; do
             code=$(curl --max-time 25 -sS -H 'Cache-Control: no-cache' -o "$RUNNER_TEMP/confessions.json" -w '%{http_code}' "$base/api/confessions?deployment_check=$attempt")
@@ -179,6 +179,8 @@ jobs:
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/confessions-admin-denied.json" -w '%{http_code}' "$base/api/admin/confessions")
           test "$code" = 401
           node scripts/smoke-reactions-live.js "$base"
+          # Read-only comment check, never post a real student's reply.
+          node scripts/smoke-confession-comments.js "$base"
           echo "Checking POST /api/auth/login"
           code=$(curl --max-time 25 -sS -o "$RUNNER_TEMP/login-error.json" -w '%{http_code}' -H 'Content-Type: application/json' --data '{"email":"ci-smoke-test@example.invalid","password":"invalid-smoke-test-password"}' "$base/api/auth/login")
           echo "/api/auth/login HTTP $code"
